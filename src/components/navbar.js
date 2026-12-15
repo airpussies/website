@@ -27,7 +27,9 @@ function NavbarBurger(props) {
 function Navbar() {
   const { user } = useContext(UserContext);
   const [activeMenu, setActiveMenu] = useState(false);
-  const isLoggedIn = user !== undefined;
+  // user is null while Firebase is still checking: that's how every page's static
+  // HTML is built, and most visitors aren't signed in, so show "Login" until we know
+  const isLoggedIn = !!user;
 
   const logout = async (event) => {
     event.preventDefault();

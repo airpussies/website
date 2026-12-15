@@ -49,7 +49,7 @@ A sign-up sheet per tournament: which of your teams go, the team's logistics (co
 ### Flow
 
 1. `src/templates/report.js` (every `/turniere/:year/:slug/` page, past or future) renders `<Turnierverwaltung event_id="{year}_{slug}">`.
-2. `Layout` wraps every page in `UserProvider` (`src/context/UserProvider.jsx`), so it remounts on every navigation: `onAuthStateChanged` → `generateUserDocument` → context `{user, isLoading}`. `user` is `null` while loading and **`undefined` when signed out**; components and the navbar check `user !== undefined`.
+2. `Layout` wraps every page in `UserProvider` (`src/context/UserProvider.jsx`), so it remounts on every navigation: `onAuthStateChanged` → `generateUserDocument` → context `{user, isLoading}`. `user` is `null` while loading and **`undefined` when signed out**; components check `isLoading || user === undefined`, the navbar `!!user` (loading counts as signed out: the static HTML is built in that state).
 3. `tv/turnierverwaltung.js`: signed out → "nur registrierten Nutzern" box. Signed in → `generateEventDocument(event_id)` creates `events/{id}` = `{id}` if missing, then `watchEvent` (`onSnapshot`) keeps `evnt` current — every change, yours or someone else's, arrives there — and renders `Event`.
 4. `tv/event.js` `Event`: one box per team in `evnt.teams` (sorted by name) with three checkboxes, the FMP/MMP counters and `Pussies`. Below it, `CreateTeam` (`tv/teams.js`) offers the user's profile teams that aren't in the event yet.
 5. `tv/pussie.js` `Pussies`: the roster, then a pre-filled row for the current user if they aren't on it ("du bist noch nicht dabei"), then an empty "Pickup hinzufügen" row with an editable name. `Pussie` is one row; its save button appears once a field changed, delete asks `window.confirm`.
@@ -85,7 +85,6 @@ events/{year}_{slug}  { id, teams: { [teamName]: {
 - No UI to remove a team from an event or to create a team.
 - Two people adding the *same* team in the same second: the later write replaces the earlier (roster still empty then, so harmless in practice). `addTeamToEvent` refuses to overwrite a team the page already knows about; a transaction would close the gap.
 - **Safari against `localhost`** (to investigate): the console shows `Fetch API cannot load https://firestore.googleapis.com/…/Listen/channel?…&AID=13… due to access control checks`. `AID=13` means the channel had already delivered data, so this is probably Safari's misleading message for a request the SDK cancelled (stream recycled, or unsubscribed on navigation), not a CORS block. Open questions: does the roster load and does a second window update live in Safari; was it a private window (Advanced Tracking Protection) or a content blocker; does Chrome work? If data really doesn't arrive in Safari only, try `initializeFirestore(app, { experimentalForceLongPolling: true })` in `src/lib/firebase.js`.
-- `/users/logout/` doesn't sign out; only the navbar "Logout" calls `signOut`.
 - Player rows reuse `id="state"` / `id="sex"` (duplicate ids), and there's leftover `console.log` everywhere.
 
 ## Browser testing (Turnierverwaltung)
