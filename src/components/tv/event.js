@@ -1,31 +1,9 @@
 import React, {useContext, useEffect, useState} from "react";
 import {UserContext} from "../../context/UserProvider";
-import {generateEventDocument, setEventField} from "../../lib/firebase_event";
+import {setEventField} from "../../lib/firebase_event";
 import {count} from "../../utils/helpers";
 import {Pussies} from "./pussie";
 import {CreateTeam} from "./teams";
-
-/**
- *
- * @param props
- * @returns {JSX.Element}
- * @constructor
- */
-export const CreateEvent = (props) => {
-
-  const handleOnClick = (e) => {
-    e.preventDefault();
-    const event = generateEventDocument(props.event_id, {foo: 'bar'})
-    props.onEventCreate(event)
-  }
-
-  return (
-    <>
-      <h2 className="title is-4">CreateEvent</h2>
-      <button onClick={handleOnClick}>CreateEvent</button>
-    </>
-  );
-};
 
 /**
  * render the players required for an event

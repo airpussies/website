@@ -13,7 +13,7 @@ export const watchEvent = (id, onChange, onError) =>
   onSnapshot(doc(db, `events/${id}`), snap => onChange({id, ...(snap.data() || {})}), onError);
 
 
-export const generateEventDocument = async (id, additionalData) => {
+export const generateEventDocument = async (id) => {
 
   if (!id) return;
 
@@ -24,10 +24,7 @@ export const generateEventDocument = async (id, additionalData) => {
 
   if (!snapshot.exists()) {
     try {
-      await setDoc(eventRef, {
-        id,
-        ...additionalData
-      });
+      await setDoc(eventRef, {id});
     } catch (error) {
       console.error("Error creating event document.", error);
     }

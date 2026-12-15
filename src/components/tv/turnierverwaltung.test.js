@@ -1,7 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import React from "react"
 import Turnierverwaltung from "./turnierverwaltung"
-import { CreateEvent } from "./event"
 import { UserContext } from "../../context/UserProvider"
 
 jest.mock("../../lib/firebase", () => ({ auth: {}, db: {}, default: {} }))
@@ -68,31 +67,14 @@ describe("Turnierverwaltung", () => {
     ).toBeInTheDocument()
   })
 
-  it("shows a create form when the event document could not be loaded", async () => {
+  it("lets you add your team straight away on a brand-new event", async () => {
     generateEventDocument.mockResolvedValue()
-    deliver({ id: "non_existent" })
+    deliver({ id: "e1" }) // a freshly created event doc: no teams yet
+    renderTv({
+      user: { uid: "u1", displayName: "pickup", teams: ["air pussies"] },
+      isLoading: false,
+    })
 
-    render(
-      <UserContext.Provider value={{ user: { uid: "u1" }, isLoading: false }}>
-        <div data-testid="wrapper">
-          <Turnierverwaltung event_id="e1" />
-        </div>
-      </UserContext.Provider>
-    )
-
-    await screen.findByRole("heading", { name: "CreateEvent" })
-  })
-})
-
-describe("CreateEvent", () => {
-  it("calls onEventCreate with the generated document", async () => {
-    generateEventDocument.mockResolvedValue({ id: "e1" })
-    const onEventCreate = jest.fn()
-    render(<CreateEvent event_id="e1" onEventCreate={onEventCreate} />)
-
-    screen.getByRole("button", { name: "CreateEvent" }).click()
-
-    await waitFor(() => expect(onEventCreate).toHaveBeenCalled())
-    expect(generateEventDocument).toHaveBeenCalledWith("e1", { foo: "bar" })
+    expect(await screen.findByRole("option", { name: "air pussies" })).toBeInTheDocument()
   })
 })

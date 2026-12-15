@@ -2,11 +2,10 @@ import React, {useContext, useEffect, useState} from "react";
 import {UserContext} from "../../context/UserProvider";
 import {Link} from "gatsby";
 import {generateEventDocument, watchEvent} from "../../lib/firebase_event";
-import {CreateEvent, Event} from "./event";
+import {Event} from "./event";
 
 const Turnierverwaltung = (props) => {
 
-  // const [error, setError] = useState(null);
   const {user, isLoading} = useContext(UserContext);
   const [evnt, setEvnt] = useState(null)
 
@@ -35,10 +34,7 @@ const Turnierverwaltung = (props) => {
             </div>
           </article> :
           <div>
-            {evnt !== null && evnt?.id === 'non_existent' ?
-              <CreateEvent event_id={props.event_id} onEventChange={setEvnt}/> : <></>}
-            {evnt !== null && evnt?.id === props.event_id ?
-              <Event evnt={evnt}/> : <></>}
+            {evnt !== null && <Event evnt={evnt}/>}
           </div>
       }</>
   )

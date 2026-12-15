@@ -21,30 +21,25 @@ describe("generateEventDocument", () => {
     jest.clearAllMocks()
   })
 
-  it("creates the event document with the given data", async () => {
-    const result = await generateEventDocument("2025_mixed", {
-      name: "Mixed Berlin",
-    })
+  it("creates the event document", async () => {
+    const result = await generateEventDocument("2025_mixed")
 
     expect(setDoc).toHaveBeenCalledTimes(1)
-    expect(mock.store.docs.get("events/2025_mixed")).toEqual({
-      id: "2025_mixed",
-      name: "Mixed Berlin",
-    })
-    expect(result).toMatchObject({ id: "2025_mixed", name: "Mixed Berlin" })
+    expect(mock.store.docs.get("events/2025_mixed")).toEqual({ id: "2025_mixed" })
+    expect(result).toEqual({ id: "2025_mixed" })
   })
 
   it("does not overwrite an existing event document", async () => {
     mock.store.docs.set("events/e1", { id: "e1", name: "old" })
 
-    const result = await generateEventDocument("e1", { name: "new" })
+    const result = await generateEventDocument("e1")
 
     expect(setDoc).not.toHaveBeenCalled()
     expect(result).toEqual({ id: "e1", name: "old" })
   })
 
   it("does nothing for a missing id", async () => {
-    await expect(generateEventDocument(null, {})).resolves.toBeUndefined()
+    await expect(generateEventDocument(null)).resolves.toBeUndefined()
     expect(setDoc).not.toHaveBeenCalled()
   })
 
@@ -54,7 +49,7 @@ describe("generateEventDocument", () => {
       .mockImplementation(() => {})
     setDoc.mockRejectedValueOnce(new Error("boom"))
 
-    await expect(generateEventDocument("e1", {})).resolves.not.toThrow()
+    await expect(generateEventDocument("e1")).resolves.not.toThrow()
     consoleError.mockRestore()
   })
 })
