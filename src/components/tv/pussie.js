@@ -165,19 +165,21 @@ export const Pussie = props => {
             <i className="fas fa-save" />
           </span>
         </button>
-        <button
-          className="button is-small"
-          aria-label={`Löschen ${name}`}
-          onClick={event => {
-            if (window.confirm(`Soll '${name}' wirklich gelöscht werden?`)) {
-              props.delUser(event, name)
-            }
-          }}
-        >
-          <span className="icon is-small">
-            <i className="fas fa-trash" />
-          </span>
-        </button>
+        {props.delUser && (
+          <button
+            className="button is-small"
+            aria-label={`Löschen ${name}`}
+            onClick={event => {
+              if (window.confirm(`Soll '${name}' wirklich gelöscht werden?`)) {
+                props.delUser(event, name)
+              }
+            }}
+          >
+            <span className="icon is-small">
+              <i className="fas fa-trash" />
+            </span>
+          </button>
+        )}
       </div>
       <CommentMouseOver visible={commentsVisible} comment={comment} />
     </>
@@ -200,13 +202,16 @@ export const Pussies = props => {
     current_user?.displayName
   )
 
+  // resolves to whether the save went through (errors go to the red box)
   const savePussie = async (name, value) => {
     try {
       await setEventField(evnt.id, [team, "pussies", name], value)
+      return true
     } catch (error) {
       const { code, message } = error
       props.setError(`Operation fehlgeschlagen. (${code})`)
       props.setDetail(message)
+      return false
     }
   }
   // existing row: keep the stored fields the row form doesn't know (added_at, added_by)
@@ -215,6 +220,7 @@ export const Pussies = props => {
   const refuse = message => {
     props.setError(message)
     props.setDetail(null)
+    return false
   }
   // new row (yours or a pickup): rows are keyed by name, so never reuse one
   const addPussie = (event, { name, entry }) => {
@@ -222,9 +228,14 @@ export const Pussies = props => {
     if (!key) return refuse("Name fehlt. Für deine eigene Zeile: Pussiename im Profil setzen.")
     if (current_team.pussies?.[key]) return refuse(`'${key}' steht schon auf der Liste. Anderer Name?`)
     // ponytail: hidden for now; added_by is what a future lock (security rules) would check
-    savePussie(key, { ...entry, added_at: serverTimestamp(), added_by: current_user?.uid })
+    return savePussie(key, { ...entry, added_at: serverTimestamp(), added_by: current_user?.uid })
   }
   const delUser = (event, name) => savePussie(name, deleteField())
+  // a fresh, empty pickup form after each successful add (a refused one keeps the typing)
+  const [pickupForm, setPickupForm] = useState(0)
+  const addPickup = async (event, data) => {
+    if (await addPussie(event, data)) setPickupForm(n => n + 1)
+  }
 
   return (
     <div>
@@ -273,19 +284,17 @@ export const Pussies = props => {
             name={current_user?.displayName}
             changed={true}
             onClick={addPussie}
-            delUser={delUser}
           />
         </>
       )}
       <br />
       Pickup hinzufügen <br />
       <Pussie
-        key="pickup"
+        key={`pickup-${pickupForm}`}
         allowDisplayNameChange={true}
         pussie={{}}
         name=""
-        onClick={addPussie}
-        delUser={delUser}
+        onClick={addPickup}
       />
     </div>
   )

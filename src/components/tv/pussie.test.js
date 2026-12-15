@@ -252,6 +252,29 @@ describe("Pussies (team roster)", () => {
     )
   })
 
+  it("offers delete only on saved rows, not on the forms that add one", () => {
+    renderPussies({ current_user: { uid: "u2", displayName: "newguy", teams: [] } })
+
+    const deleteButtons = screen.getAllByRole("button", { name: /^Löschen/ })
+    expect(deleteButtons.map(b => b.getAttribute("aria-label"))).toEqual([
+      "Löschen anna",
+      "Löschen bob",
+      "Löschen carla",
+    ])
+  })
+
+  it("empties the pickup form after adding a pickup", async () => {
+    setEventField.mockResolvedValue()
+    renderPussies()
+
+    savePickup("dora")
+
+    await waitFor(() => {
+      const nameInputs = screen.getAllByPlaceholderText("name")
+      expect(nameInputs[nameInputs.length - 1]).toHaveValue("")
+    })
+  })
+
   it("doesn't save a pickup without a name", () => {
     const setError = jest.fn()
     renderPussies({ setError })
