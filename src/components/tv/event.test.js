@@ -129,7 +129,9 @@ describe("Event", () => {
         "Event konnte nicht gespeichert werden. (permission-denied)"
       )
     ).toBeInTheDocument()
-    expect(screen.getByText("No permission.")).toBeInTheDocument()
+    // the rules let only profiles with the right passphrase write: say so
+    expect(screen.getByText(/Pussiegeheimnis/)).toBeInTheDocument()
+    expect(screen.queryByText("No permission.")).not.toBeInTheDocument()
     expect(checkboxes[0]).toBeChecked() // still shows the saved value (teamA.contacted)
   })
 

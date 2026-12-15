@@ -2,7 +2,7 @@ import React, {useContext, useEffect, useState} from "react";
 import {deleteField} from "firebase/firestore";
 import {UserContext} from "../../context/UserProvider";
 import {setEventField} from "../../lib/firebase_event";
-import {count} from "../../utils/helpers";
+import {count, saveErrorDetail} from "../../utils/helpers";
 import {Pussies} from "./pussie";
 import {CreateTeam} from "./teams";
 
@@ -70,20 +70,14 @@ export const Event = (props) => {
     const addTeamToEvent = async (team_name) => {
       // nothing chosen, or already there: never overwrite a team's roster with the defaults
       if (!team_name || evnt.teams?.[team_name]) return;
-      try {
-        await setEventField(evnt.id, [team_name], {
-          contacted: false,
-          spot_confirmed: false,
-          fee_payed: false,
-          required_female: 5,
-          required_male: 5,
-          pussies: {}
-        });
-      } catch (error) {
-        const {code, message} = error;
-        setError(`Event konnte nicht gespeichert werden. (${code})`);
-        setDetail(message);
-      }
+      await save([team_name], {
+        contacted: false,
+        spot_confirmed: false,
+        fee_payed: false,
+        required_female: 5,
+        required_male: 5,
+        pussies: {}
+      });
     };
 
     // no roles: anyone could wipe a roster, so only empty teams can be removed
@@ -97,9 +91,8 @@ export const Event = (props) => {
       try {
         await setEventField(evnt.id, path, value)
       } catch (error) {
-        const {code, message} = error;
-        setError(`Event konnte nicht gespeichert werden. (${code})`);
-        setDetail(message);
+        setError(`Event konnte nicht gespeichert werden. (${error.code})`);
+        setDetail(saveErrorDetail(error));
       }
     };
 

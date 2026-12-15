@@ -33,6 +33,14 @@ export const dayAndMonth = iso => {
   return { day: String(date.getUTCDate()), month: MONTHS[date.getUTCMonth()] };
 };
 
+// Detail line for a failed save. The security rules only let profiles with the
+// right team passphrase ("Pussiegeheimnis") write events: point there instead of
+// Firebase's "Missing or insufficient permissions."
+export const saveErrorDetail = ({ code, message }) =>
+  code === "permission-denied"
+    ? "Speichern darf nur, wer in seinem Profil das richtige Pussiegeheimnis eingetragen hat."
+    : message;
+
 // Matching in mixed ultimate, stored as `sex`: "female" = FMP, "male" = MMP.
 // Anything else stored (the dropped "other", or nothing) counts as not set
 // ("none"): shown as "?", counted nowhere, written back on the next save.

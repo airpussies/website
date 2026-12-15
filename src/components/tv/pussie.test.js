@@ -357,12 +357,22 @@ describe("Pussies (team roster)", () => {
     )
   })
 
+  it("points to the Pussiegeheimnis when the rules deny a save", async () => {
+    const setDetail = jest.fn()
+    setEventField.mockRejectedValue({ code: "permission-denied", message: "Missing or insufficient permissions." })
+    renderPussies({ setDetail })
+
+    savePickup("dora")
+
+    await waitFor(() => expect(setDetail).toHaveBeenCalledWith(expect.stringContaining("Pussiegeheimnis")))
+  })
+
   it("shows an error when deleting fails", async () => {
     const setError = jest.fn()
     const setDetail = jest.fn()
     setEventField.mockRejectedValue({
-      code: "permission-denied",
-      message: "No permission.",
+      code: "unavailable",
+      message: "Network down.",
     })
     window.confirm = jest.fn(() => true)
     renderPussies({ setError, setDetail })
@@ -374,9 +384,9 @@ describe("Pussies (team roster)", () => {
 
     await waitFor(() =>
       expect(setError).toHaveBeenCalledWith(
-        "Operation fehlgeschlagen. (permission-denied)"
+        "Operation fehlgeschlagen. (unavailable)"
       )
     )
-    expect(setDetail).toHaveBeenCalledWith("No permission.")
+    expect(setDetail).toHaveBeenCalledWith("Network down.")
   })
 })

@@ -1,6 +1,6 @@
 import { deleteField, serverTimestamp } from "firebase/firestore"
 import { setEventField } from "../../lib/firebase_event"
-import { matching } from "../../utils/helpers"
+import { matching, saveErrorDetail } from "../../utils/helpers"
 import React, { useState } from "react"
 
 const CommentMouseOver = props => {
@@ -208,9 +208,8 @@ export const Pussies = props => {
       await setEventField(evnt.id, [team, "pussies", name], value)
       return true
     } catch (error) {
-      const { code, message } = error
-      props.setError(`Operation fehlgeschlagen. (${code})`)
-      props.setDetail(message)
+      props.setError(`Operation fehlgeschlagen. (${error.code})`)
+      props.setDetail(saveErrorDetail(error))
       return false
     }
   }
