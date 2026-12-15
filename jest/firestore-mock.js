@@ -6,6 +6,7 @@ class FieldPath {
   }
 }
 const DELETE_FIELD = Symbol("deleteField")
+const SERVER_TIMESTAMP = Symbol("serverTimestamp")
 
 // Minimal in-memory firebase/firestore mock for the functions the app uses.
 // Each function is a jest.fn so tests can assert on calls.
@@ -66,6 +67,7 @@ const create = (store = createStore()) => {
     getDocs,
     FieldPath,
     deleteField: () => DELETE_FIELD,
+    serverTimestamp: () => SERVER_TIMESTAMP,
   }
 }
 

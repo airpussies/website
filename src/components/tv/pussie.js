@@ -1,4 +1,4 @@
-import { deleteField } from "firebase/firestore"
+import { deleteField, serverTimestamp } from "firebase/firestore"
 import { setEventField } from "../../lib/firebase_event"
 import { matching } from "../../utils/helpers"
 import React, { useState } from "react"
@@ -209,7 +209,21 @@ export const Pussies = props => {
       props.setDetail(message)
     }
   }
-  const upsertUser = (event, { name, entry }) => savePussie(name, entry)
+  // existing row: keep the stored fields the row form doesn't know (added_at, added_by)
+  const upsertUser = (event, { name, entry }) =>
+    savePussie(name, { ...current_team.pussies?.[name], ...entry })
+  const refuse = message => {
+    props.setError(message)
+    props.setDetail(null)
+  }
+  // new row (yours or a pickup): rows are keyed by name, so never reuse one
+  const addPussie = (event, { name, entry }) => {
+    const key = (name || "").trim()
+    if (!key) return refuse("Name fehlt. Für deine eigene Zeile: Pussiename im Profil setzen.")
+    if (current_team.pussies?.[key]) return refuse(`'${key}' steht schon auf der Liste. Anderer Name?`)
+    // ponytail: hidden for now; added_by is what a future lock (security rules) would check
+    savePussie(key, { ...entry, added_at: serverTimestamp(), added_by: current_user?.uid })
+  }
   const delUser = (event, name) => savePussie(name, deleteField())
 
   return (
@@ -258,7 +272,7 @@ export const Pussies = props => {
             allowDisplayNameChange={false}
             name={current_user?.displayName}
             changed={true}
-            onClick={upsertUser}
+            onClick={addPussie}
             delUser={delUser}
           />
         </>
@@ -270,7 +284,7 @@ export const Pussies = props => {
         allowDisplayNameChange={true}
         pussie={{}}
         name=""
-        onClick={upsertUser}
+        onClick={addPussie}
         delUser={delUser}
       />
     </div>

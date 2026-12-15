@@ -66,12 +66,13 @@ events/{year}_{slug}  { id, teams: { [teamName]: {
                           pussies: { [playerName]: {
                             state: "yep" | "maybe" | "perhaps" | "nope",
                             sex: "female" | "male" | "none",   // = FMP | MMP | not set
-                            travel, accommodation, comment: string } } } } }
+                            travel, accommodation, comment: string,
+                            added_at: Timestamp, added_by: uid } } } } }  // set on add (Dec 2026+), not shown yet
 ```
 
 - `sex` holds the player's **matching** (mixed ultimate): `female` = FMP, `male` = MMP; the UI only says FMP/MMP. The value `other` was dropped (Dec 2026) and is still in old profiles and rosters: always read `sex` through `matching()` (`src/utils/helpers.js`), which turns anything but `female`/`male` into `none` ("?", counted nowhere). There's no migration; a value is fixed the next time its owner saves.
 - Teams are referenced by **name** everywhere (event keys, `users.teams`), never by doc id.
-- Players are keyed by **name**: a signed-in user's row by their profile `displayName` ("Pussiename"), a pickup by whatever was typed. Renaming in the profile orphans the old rows (and the "noch nicht dabei" row shows again); the same name twice overwrites; a saved row's name can't be edited (delete + re-add).
+- Players are keyed by **name**: a signed-in user's row by their profile `displayName` ("Pussiename"), a pickup by whatever was typed. Adding a row (your own or a pickup) refuses an empty name or one already on that team's list (`addPussie`); editing a row keeps its stored fields. Renaming in the profile still orphans the old rows (and the "noch nicht dabei" row shows again); a saved row's name can't be edited (delete + re-add).
 - Status labels: `yep` sicher, `maybe` wahrscheinlich, `perhaps` interessiert, `nope` bin raus. The roster sorts by that order, then by name. The FMP/MMP counters count only `yep` players of that matching against `required_*`: >90 % green, >65 % orange, else red.
 - `/users/profile/` (`auth/profile_form.js`) edits Pussiename, `secret` ("Pussiegeheimnis", stored but used nowhere), Matching (`sex`: none/FMP/MMP) and team checkboxes from the `teams` collection. `sex` pre-fills the user's own roster row.
 - Sign-up (`auth/sign_up_form.js`) creates the auth user plus the user doc with `displayName`, then goes to `/users/profile`.
@@ -84,6 +85,8 @@ events/{year}_{slug}  { id, teams: { [teamName]: {
 
 - New teams (the `teams` collection) can only be created in the Firebase console, on purpose: there are no roles, and teams are referenced by name, so typos and near-duplicates would stick.
 - Two people adding the *same* team in the same second: the later write replaces the earlier (roster still empty then, so harmless in practice). `addTeamToEvent` refuses to overwrite a team the page already knows about; a transaction would close the gap.
+- **Rows are keyed by name**, so a profile rename orphans the old rows. The full fix stores rows by uid (`pussies.<uid>` with `name` inside, pickups under a generated id), converting old name-keyed rows when their owner next saves them.
+- **Lock (idea): only a row's owner may change or delete it.** It has to be Firestore security rules (the web config is public, so a check in the page is no lock; the rules aren't in this repo). Rows added since Dec 2026 carry `added_by` (uid) and `added_at` (server time, which rules can check against `request.time`); older rows have no owner. Rules can't loop over the nested `teams.*.pussies.*` maps, so this most likely means moving rows into their own docs (`events/{id}/players/{rowId}`), and deciding who may change team fields (checkboxes, counters) and ownerless rows.
 - **Safari against `localhost`** (to investigate): the console shows `Fetch API cannot load https://firestore.googleapis.com/…/Listen/channel?…&AID=13… due to access control checks`. `AID=13` means the channel had already delivered data, so this is probably Safari's misleading message for a request the SDK cancelled (stream recycled, or unsubscribed on navigation), not a CORS block. Open questions: does the roster load and does a second window update live in Safari; was it a private window (Advanced Tracking Protection) or a content blocker; does Chrome work? If data really doesn't arrive in Safari only, try `initializeFirestore(app, { experimentalForceLongPolling: true })` in `src/lib/firebase.js`.
 
 ## Browser testing (Turnierverwaltung)

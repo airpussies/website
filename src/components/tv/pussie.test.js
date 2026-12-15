@@ -6,7 +6,7 @@ jest.mock("../../lib/firebase_event", () => ({
 }))
 
 import { setEventField } from "../../lib/firebase_event"
-import { deleteField } from "firebase/firestore"
+import { deleteField, serverTimestamp } from "firebase/firestore"
 
 const fakePussie = {
   state: "yep",
@@ -174,7 +174,7 @@ describe("Pussies (team roster)", () => {
     },
   }
   const evnt = { id: "e1", teams: { airpussies: team } }
-  const user = { displayName: "pickup", teams: ["airpussies"], sex: "female" }
+  const user = { uid: "u1", displayName: "pickup", teams: ["airpussies"], sex: "female" }
 
   const renderPussies = (overrides = {}) =>
     render(
@@ -200,6 +200,66 @@ describe("Pussies (team roster)", () => {
     expect(screen.getByRole("combobox", { name: "Status anna" })).toHaveValue("yep")
     expect(screen.getByRole("combobox", { name: "Matching bob" })).toHaveValue("male")
     expect(screen.getByRole("combobox", { name: "Status Pickup" })).toHaveValue("yep")
+  })
+
+  const savePickup = name => {
+    const nameInputs = screen.getAllByPlaceholderText("name")
+    const pickupName = nameInputs[nameInputs.length - 1]
+    fireEvent.change(pickupName, { target: { name: "name", value: name } })
+    fireEvent.click(within(pickupName.closest(".field")).getByRole("button", { name: "Speichern" }))
+  }
+
+  it("doesn't let a new row overwrite a player with the same name", () => {
+    const setError = jest.fn()
+    renderPussies({ setError })
+
+    savePickup("anna")
+
+    expect(setEventField).not.toHaveBeenCalled()
+    expect(setError).toHaveBeenCalledWith(expect.stringContaining("anna"))
+  })
+
+  it("records when and by whom a new row was added", () => {
+    renderPussies()
+
+    savePickup(" dora ")
+
+    expect(setEventField).toHaveBeenCalledWith("e1", ["airpussies", "pussies", "dora"], {
+      state: "yep",
+      sex: "none",
+      travel: "",
+      accommodation: "",
+      comment: "",
+      added_at: serverTimestamp(),
+      added_by: "u1",
+    })
+  })
+
+  it("keeps when and by whom a row was added when it's edited", () => {
+    const added = { added_at: "2026-12-01", added_by: "u2" }
+    renderPussies({
+      evnt: { id: "e1", teams: { airpussies: { ...team, pussies: { anna: { ...team.pussies.anna, ...added } } } } },
+    })
+
+    const annaRow = screen.getByDisplayValue("anna").closest(".field")
+    fireEvent.change(annaRow.querySelector('input[name="travel"]'), { target: { name: "travel", value: "Bus" } })
+    fireEvent.click(within(annaRow).getByRole("button", { name: "Speichern" }))
+
+    expect(setEventField).toHaveBeenCalledWith(
+      "e1",
+      ["airpussies", "pussies", "anna"],
+      expect.objectContaining({ travel: "Bus", ...added })
+    )
+  })
+
+  it("doesn't save a pickup without a name", () => {
+    const setError = jest.fn()
+    renderPussies({ setError })
+
+    savePickup("  ")
+
+    expect(setEventField).not.toHaveBeenCalled()
+    expect(setError).toHaveBeenCalled()
   })
 
   it("renders the roster sorted by state (yep first) and by name", () => {
