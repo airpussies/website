@@ -26,6 +26,17 @@ const openTab = (displayName, evnt) =>
     </UserContext.Provider>
   ).container
 
+// someone else, in another browser
+const remote = (path, value) =>
+  act(() => updateDoc(doc(null, "events/e1"), new FieldPath("teams", "airpussies", ...path), value))
+
+const openPage = (displayName, teams = []) =>
+  render(
+    <UserContext.Provider value={{ user: { displayName, teams }, isLoading: false }}>
+      <Turnierverwaltung event_id="e1" />
+    </UserContext.Provider>
+  ).container
+
 describe("two people editing the same team", () => {
   beforeEach(() => {
     store.docs.clear()
@@ -50,16 +61,9 @@ describe("two people editing the same team", () => {
   })
 
   it("shows changes someone else makes while the page is open", async () => {
-    const carlasPage = render(
-      <UserContext.Provider value={{ user: { displayName: "carla", teams: [] }, isLoading: false }}>
-        <Turnierverwaltung event_id="e1" />
-      </UserContext.Provider>
-    ).container
+    const carlasPage = openPage("carla")
     await within(carlasPage).findByDisplayValue("anna")
 
-    // someone else, in another browser
-    const remote = (path, value) =>
-      act(() => updateDoc(doc(null, "events/e1"), new FieldPath("teams", "airpussies", ...path), value))
     await remote(["pussies", "bert"], { state: "yep", sex: "male" })
     await remote(["pussies", "anna", "travel"], "Zug am Fr.")
     await remote(["contacted"], true)
@@ -67,5 +71,22 @@ describe("two people editing the same team", () => {
     expect(await within(carlasPage).findByDisplayValue("bert")).toBeInTheDocument()
     expect(within(carlasPage).getByDisplayValue("Zug am Fr.")).toBeInTheDocument()
     expect(within(carlasPage).getAllByRole("checkbox")[0]).toBeChecked()
+  })
+
+  it("clicking 'Team hinzufügen' again doesn't wipe the team's roster", async () => {
+    store.docs.set("events/e1", { id: "e1", teams: {} })
+    const carlasPage = openPage("carla", ["airpussies", "falcons"])
+    const addButton = () => within(carlasPage).getByRole("button", { name: /Team hinzufügen/ })
+
+    fireEvent.change(await within(carlasPage).findByRole("combobox", { name: "Wähle dein Team" }), {
+      target: { value: "airpussies" },
+    })
+    fireEvent.click(addButton())
+    await within(carlasPage).findByRole("heading", { name: "airpussies" })
+    await remote(["pussies", "bert"], { state: "yep" }) // bert signs up
+
+    await act(async () => fireEvent.click(addButton())) // a second click, or a double click
+
+    expect(store.docs.get("events/e1").teams.airpussies.pussies).toEqual({ bert: { state: "yep" } })
   })
 })

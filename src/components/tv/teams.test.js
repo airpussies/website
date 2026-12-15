@@ -30,6 +30,15 @@ describe("CreateTeam", () => {
     expect(select).toHaveValue("placeholder")
   })
 
+  it("doesn't add anything before a team is chosen", () => {
+    const addTeam = jest.fn()
+    render(<CreateTeam missingTeams={["berlin falcons"]} addTeam={addTeam} />)
+
+    fireEvent.click(screen.getByRole("button", { name: /Team hinzufügen/ }))
+
+    expect(addTeam).not.toHaveBeenCalled()
+  })
+
   it("adds the selected team to the event", () => {
     const addTeam = jest.fn()
     render(<CreateTeam missingTeams={["berlin falcons"]} addTeam={addTeam} />)

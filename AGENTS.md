@@ -81,8 +81,9 @@ events/{year}_{slug}  { id, teams: { [teamName]: {
 
 ### Quirks / improvement candidates
 
-- "Team hinzufügen" without picking a team adds a team named `"null"` (`CreateTeam` state starts as `null`). `eventHasTeam` in `event.js` never matches (`Set.has(fn)`), so only the picker's filtering prevents duplicates.
 - No UI to remove a team from an event or to create a team.
+- Two people adding the *same* team in the same second: the later write replaces the earlier (roster still empty then, so harmless in practice). `addTeamToEvent` refuses to overwrite a team the page already knows about; a transaction would close the gap.
+- **Safari against `localhost`** (to investigate): the console shows `Fetch API cannot load https://firestore.googleapis.com/…/Listen/channel?…&AID=13… due to access control checks`. `AID=13` means the channel had already delivered data, so this is probably Safari's misleading message for a request the SDK cancelled (stream recycled, or unsubscribed on navigation), not a CORS block. Open questions: does the roster load and does a second window update live in Safari; was it a private window (Advanced Tracking Protection) or a content blocker; does Chrome work? If data really doesn't arrive in Safari only, try `initializeFirestore(app, { experimentalForceLongPolling: true })` in `src/lib/firebase.js`.
 - Dead code: `CreateEvent` and the `'non_existent'` branch in `turnierverwaltung.js` (the doc is always created lazily; `CreateEvent` also calls an `onEventCreate` prop it's never given).
 - Profile `sex: "other"` has no option in the roster row's select, and the counters only know female/male.
 - `/users/logout/` doesn't sign out; only the navbar "Logout" calls `signOut`.

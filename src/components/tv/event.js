@@ -88,30 +88,22 @@ export const Event = (props) => {
       return [...myTeams].filter(t => !new Set(teamsOfEvent).has(t));
     };
 
-    const eventHasTeam = (teams, team_name) => {
-      return new Set(Object.keys(teams))
-        .has(element => element === team_name);
-    }
-
     const addTeamToEvent = async (team_name) => {
-      const old_teams = evnt.teams === undefined ? [] : evnt.teams || []
-      if (!eventHasTeam(old_teams, team_name)) {
-        try {
-          await setEventField(evnt.id, [team_name], {
-            contacted: false,
-            spot_confirmed: false,
-            fee_payed: false,
-            required_female: 5,
-            required_male: 5,
-            pussies: {}
-          });
-        } catch (error) {
-          const {code, message} = error;
-          setError(`Event konnte nicht gespeichert werden. (${code})`);
-          setDetail(message);
-        }
-      } else {
-        console.log(`tried to add team ${team_name} but already existed: ${old_teams}`)
+      // nothing chosen, or already there: never overwrite a team's roster with the defaults
+      if (!team_name || evnt.teams?.[team_name]) return;
+      try {
+        await setEventField(evnt.id, [team_name], {
+          contacted: false,
+          spot_confirmed: false,
+          fee_payed: false,
+          required_female: 5,
+          required_male: 5,
+          pussies: {}
+        });
+      } catch (error) {
+        const {code, message} = error;
+        setError(`Event konnte nicht gespeichert werden. (${code})`);
+        setDetail(message);
       }
     };
 
