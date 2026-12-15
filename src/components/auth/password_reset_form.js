@@ -24,7 +24,7 @@ const PasswordResetForm = () => {
         }, 5000);
       })
       .catch((error) => {
-        console.log("Error resetting password.", error);
+        console.error("Error resetting password.", error);
         setError("Error resetting password.");
       });
   }

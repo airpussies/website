@@ -14,14 +14,13 @@ const SignInForm = () => {
       setEmail('');
       setPassword('');
       signInWithEmailAndPassword(auth, email, password)
-        .then((data) => {
-          console.log("success " + JSON.stringify(data.user), data);
+        .then(() => {
           navigate("/")
           setError('success');
         })
         .catch(error => {
             setError("Error signing in with user and password")
-            console.log("Error signing in with user and password", error);
+            console.error("Error signing in with user and password", error);
           }
         );
     }

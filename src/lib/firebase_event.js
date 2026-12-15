@@ -17,8 +17,6 @@ export const generateEventDocument = async (id) => {
 
   if (!id) return;
 
-  console.log(`generateEventDocument(${id})`);
-
   const eventRef = doc(db, `events/${id}`);
   const snapshot = await getDoc(eventRef);
 

@@ -54,7 +54,6 @@ export const Pussie = props => {
     } else if (name === "travel") {
       setTravel(value)
     }
-    console.log("onChangeHandler " + changed, event)
     setChanged(true)
   }
 
@@ -95,7 +94,7 @@ export const Pussie = props => {
         <div className={`select is-small ${state_to_color(state)}`}>
           <select
             name="state"
-            id="state"
+            aria-label={`Status ${name || "Pickup"}`}
             value={state}
             onChange={event => onChangeHandler(event)}
           >
@@ -109,7 +108,7 @@ export const Pussie = props => {
         <div className={`select is-small`}>
           <select
             name="sex"
-            id="sex"
+            aria-label={`Matching ${name || "Pickup"}`}
             value={sex}
             onChange={event => onChangeHandler(event)}
           >

@@ -192,6 +192,16 @@ describe("Pussies (team roster)", () => {
     jest.clearAllMocks()
   })
 
+  it("names each row's selects after its player, without shared ids", () => {
+    const { container } = renderPussies()
+
+    const ids = [...container.querySelectorAll("[id]")].map(e => e.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(screen.getByRole("combobox", { name: "Status anna" })).toHaveValue("yep")
+    expect(screen.getByRole("combobox", { name: "Matching bob" })).toHaveValue("male")
+    expect(screen.getByRole("combobox", { name: "Status Pickup" })).toHaveValue("yep")
+  })
+
   it("renders the roster sorted by state (yep first) and by name", () => {
     const { container } = renderPussies()
     const stateSelects = Array.from(

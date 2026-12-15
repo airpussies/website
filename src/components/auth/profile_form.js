@@ -53,9 +53,7 @@ const ProfileForm = () => {
       setError(null);
       setDetail(null)
       try {
-        // console.log("calling updateUserDocument(" + displayName + ")")
         await updateUserDocument(user, {displayName, secret, sex, teams: [...myTeams]})
-        // console.log("done updateUserDocument." + JSON.stringify(newDoc));
         setMessage("Erfolgreich gespeichert.");
         window.setTimeout(() => {
           setMessage("")
@@ -76,13 +74,11 @@ const ProfileForm = () => {
       } else if (name === "sex") {
         setSex(value)
       } else if (event.target.type === 'checkbox') {
-        console.log(`name = ${name} • value = ${event.target.checked}`);
         if (!event.target.checked) {
           setMyTeams(new Set([...myTeams].filter(s => s !== name)));
         } else {
           setMyTeams(new Set([...myTeams, name]));
         }
-        console.log("myTeams", myTeams);
       }
     };
 

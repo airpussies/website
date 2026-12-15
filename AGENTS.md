@@ -38,7 +38,7 @@ npm run build        # gatsby build
   - `CONTENTFUL_SPACE_ID`, `CONTENTFUL_ACCESS_TOKEN` (both required for any `gatsby` command — build fails with `API.NODE.VALIDATION` if unset)
   - `CF_MGMT_TOKEN` (Contentful management token, used by `old_db/script.py`)
 - `gatsby-config.js` calls `require("dotenv").config()` on load, so a plain `npm run build`/`develop` picks up `.env` automatically.
-- Tests: `npm test` (Jest + Testing Library, jsdom). Firebase is mocked globally in `jest/setup.js` (in-memory Firestore in `jest/firestore-mock.js`), so tests never hit the real project — and don't prove the real SDK bundles; run `npm run build` for that. Babel presets live in `jest.config.js`, not `babel.config.js` (Gatsby would pick that up and drop `babel-preset-gatsby`).
+- Tests: `npm test` (Jest + Testing Library, jsdom). Firebase is mocked globally in `jest/setup.js` (in-memory Firestore in `jest/firestore-mock.js`), so tests never hit the real project — and don't prove the real SDK bundles; run `npm run build` for that. Babel presets live in `jest.config.js`, not `babel.config.js` (Gatsby would pick that up and drop `babel-preset-gatsby`). `jest/setup.js` fails any test whose code calls `console.log`: no debug output in shipped code (it once printed auth tokens and whole profiles); use `console.error` for real errors.
 - SEO: `npm run build && npm run check:seo` (see SEO above).
 - Format with `npm run format` (Prettier).
 
@@ -85,7 +85,6 @@ events/{year}_{slug}  { id, teams: { [teamName]: {
 - New teams (the `teams` collection) can only be created in the Firebase console, on purpose: there are no roles, and teams are referenced by name, so typos and near-duplicates would stick.
 - Two people adding the *same* team in the same second: the later write replaces the earlier (roster still empty then, so harmless in practice). `addTeamToEvent` refuses to overwrite a team the page already knows about; a transaction would close the gap.
 - **Safari against `localhost`** (to investigate): the console shows `Fetch API cannot load https://firestore.googleapis.com/…/Listen/channel?…&AID=13… due to access control checks`. `AID=13` means the channel had already delivered data, so this is probably Safari's misleading message for a request the SDK cancelled (stream recycled, or unsubscribed on navigation), not a CORS block. Open questions: does the roster load and does a second window update live in Safari; was it a private window (Advanced Tracking Protection) or a content blocker; does Chrome work? If data really doesn't arrive in Safari only, try `initializeFirestore(app, { experimentalForceLongPolling: true })` in `src/lib/firebase.js`.
-- Player rows reuse `id="state"` / `id="sex"` (duplicate ids), and there's leftover `console.log` everywhere.
 
 ## Browser testing (Turnierverwaltung)
 
@@ -103,7 +102,7 @@ Gotchas:
 - Every page writes to the live database. Opening a tournament page while signed in creates `events/{year}_{slug}` if missing. Always delete what you add.
 - "Team hinzufügen" writes to the live event: remove the team again with its trash button (only possible while its roster is empty). Don't trigger password reset or sign-up (real emails / real accounts).
 - The delete button calls `window.confirm`, which blocks browser automation. Run `window.confirm = () => true` on the page first.
-- Player rows reuse `id="state"` / `id="sex"`, so accessibility-tree lookups grab the wrong row. Locate a row by its `input[name=name]` value inside the team's `.box` (team name is the box's `h4`).
+- A row's selects are labelled `Status <name>` / `Matching <name>` (`Pickup` for the empty pickup row), but the same player can be on several teams: scope lookups to the team's `.box` (team name is the box's `h4`).
 - The console should be clean. React errors #418/#423 are hydration mismatches — a regression (see "Hydration rules" above). To reproduce Netlify, build with `TZ=UTC npm run build`. Firebase problems show up as `FirebaseError` / "Operation fehlgeschlagen".
 
 ## Repo layout

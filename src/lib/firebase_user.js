@@ -5,7 +5,6 @@ export const updateUserDocument = async (user, additionalData) => {
   if (!user) return;
   const existingDoc = await getUserDocument(user.uid);
   const newDoc = {...existingDoc, ...additionalData}
-  console.log("Updating doc. New value = " + JSON.stringify(newDoc));
 
   await updateDoc(doc(db, `users/${user.uid}`), newDoc);
 
