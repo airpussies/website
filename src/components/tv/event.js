@@ -1,6 +1,6 @@
 import React, {useContext, useEffect, useState} from "react";
 import {UserContext} from "../../context/UserProvider";
-import {generateEventDocument, updateEventDocument} from "../../lib/firebase_event";
+import {generateEventDocument, setEventField} from "../../lib/firebase_event";
 import {count} from "../../utils/helpers";
 import {Pussies} from "./pussie";
 import {CreateTeam} from "./teams";
@@ -97,15 +97,13 @@ export const Event = (props) => {
       const old_teams = evnt.teams === undefined ? [] : evnt.teams || []
       if (!eventHasTeam(old_teams, team_name)) {
         try {
-          const updated_event = await updateEventDocument(evnt.id, {
-            [team_name]: {
-              contacted: false,
-              spot_confirmed: false,
-              fee_payed: false,
-              required_female: 5,
-              required_male: 5,
-              pussies: {}
-            }
+          const updated_event = await setEventField(evnt.id, [team_name], {
+            contacted: false,
+            spot_confirmed: false,
+            fee_payed: false,
+            required_female: 5,
+            required_male: 5,
+            pussies: {}
           });
           onEventChange(updated_event);
         } catch (error) {
@@ -118,10 +116,9 @@ export const Event = (props) => {
       }
     };
 
-    const toggle = async (updated_team) => {
-      console.log("updated_team", updated_team);
+    const save = async (path, value) => {
       try {
-        const updated_event = await updateEventDocument(evnt.id, updated_team)
+        const updated_event = await setEventField(evnt.id, path, value)
         onEventChange(updated_event);
       } catch (error) {
         const {code, message} = error;
@@ -156,7 +153,7 @@ export const Event = (props) => {
                 <span
                   className={"tag " + (value.contacted ? "is-primary" : "is-danger")}>{value.contacted ? 'yep' : 'nope'}&nbsp;
                   <input type="checkbox" defaultChecked={value.contacted}
-                         onClick={() => toggle({[team]: {...value, contacted: !value.contacted}})}/></span>
+                         onClick={() => save([team, "contacted"], !value.contacted)}/></span>
               </div>
             </div>
             <div className="control">
@@ -165,7 +162,7 @@ export const Event = (props) => {
                 <span
                   className={"tag " + (value.spot_confirmed ? "is-primary" : "is-danger")}>{value.spot_confirmed ? 'yep' : 'nope'}&nbsp;
                   <input type="checkbox" defaultChecked={value.spot_confirmed}
-                         onClick={() => toggle({[team]: {...value, spot_confirmed: !value.spot_confirmed}})}/></span>
+                         onClick={() => save([team, "spot_confirmed"], !value.spot_confirmed)}/></span>
               </div>
             </div>
             <div className="control">
@@ -174,30 +171,20 @@ export const Event = (props) => {
                 <span
                   className={"tag " + (value.fee_payed ? "is-primary" : "is-danger")}>{value.fee_payed ? 'yep' : 'nope'}&nbsp;
                   <input type="checkbox" defaultChecked={value.fee_payed}
-                         onClick={() => toggle({[team]: {...value, fee_payed: !value.fee_payed}})}/></span>
+                         onClick={() => save([team, "fee_payed"], !value.fee_payed)}/></span>
               </div>
             </div>
             <PlayersRequired
               count={count(Object.values(value.pussies).filter(x => x.state === 'yep').map((x) => x.sex), 'female')}
               required={value.required_female} label="♀"
-              incr={() => toggle({[team]: {...value, required_female: value.required_female + 1}})}
-              decr={() => toggle({
-                [team]: {
-                  ...value,
-                  required_female: value.required_female > 1 ? value.required_female - 1 : 0
-                }
-              })}
+              incr={() => save([team, "required_female"], value.required_female + 1)}
+              decr={() => save([team, "required_female"], Math.max(value.required_female - 1, 0))}
             />
             <PlayersRequired
               count={count(Object.values(value.pussies).filter(x => x.state === 'yep').map((x) => x.sex), 'male')}
               required={value.required_male} label="♂"
-              incr={() => toggle({[team]: {...value, required_male: value.required_male + 1}})}
-              decr={() => toggle({
-                [team]: {
-                  ...value,
-                  required_male: value.required_male > 1 ? value.required_male - 1 : 0
-                }
-              })}
+              incr={() => save([team, "required_male"], value.required_male + 1)}
+              decr={() => save([team, "required_male"], Math.max(value.required_male - 1, 0))}
             />
 
           </div>

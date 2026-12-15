@@ -9,9 +9,9 @@ jest.mock("firebase/firestore", () => {
 import {
   generateEventDocument,
   getEventDocument,
-  updateEventDocument,
+  setEventField,
 } from "../lib/firebase_event"
-import { setDoc, updateDoc } from "firebase/firestore"
+import { deleteField, FieldPath, setDoc, updateDoc } from "firebase/firestore"
 import { mock } from "firebase/firestore"
 
 describe("generateEventDocument", () => {
@@ -58,34 +58,32 @@ describe("generateEventDocument", () => {
   })
 })
 
-describe("updateEventDocument", () => {
+describe("setEventField", () => {
   beforeEach(() => {
     mock.store.docs.clear()
+    mock.store.docs.set("events/e1", {
+      id: "e1",
+      teams: { a: { contacted: false, pussies: { anna: { state: "yep" } } } },
+    })
     jest.clearAllMocks()
   })
 
-  it("merges the team data into the existing event document", async () => {
-    mock.store.docs.set("events/e1", {
-      id: "e1",
-      teams: { old: { contacted: true } },
-    })
+  it("writes only the given field below teams and returns the re-read event", async () => {
+    const result = await setEventField("e1", ["a", "pussies", "bert"], { state: "maybe" })
 
-    const result = await updateEventDocument("e1", {
-      new: { contacted: false },
+    expect(updateDoc).toHaveBeenCalledWith({ path: "events/e1" }, new FieldPath("teams", "a", "pussies", "bert"), {
+      state: "maybe",
     })
-
-    expect(updateDoc).toHaveBeenCalledTimes(1)
-    expect(result.teams).toEqual({
-      old: { contacted: true },
-      new: { contacted: false },
+    expect(result.teams.a).toEqual({
+      contacted: false,
+      pussies: { anna: { state: "yep" }, bert: { state: "maybe" } },
     })
   })
 
-  it("does nothing for a missing id or team", async () => {
-    await expect(updateEventDocument(null, { a: {} })).resolves.toBeUndefined()
-    await expect(updateEventDocument("e1", null)).resolves.toBeUndefined()
-    expect(setDoc).not.toHaveBeenCalled()
-    expect(updateDoc).not.toHaveBeenCalled()
+  it("removes a field given deleteField()", async () => {
+    const result = await setEventField("e1", ["a", "pussies", "anna"], deleteField())
+
+    expect(result.teams.a).toEqual({ contacted: false, pussies: {} })
   })
 })
 

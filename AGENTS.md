@@ -53,7 +53,7 @@ A sign-up sheet per tournament: which of your teams go, the team's logistics (co
 3. `tv/turnierverwaltung.js`: signed out → "nur registrierten Nutzern" box. Signed in → `generateEventDocument(event_id)` creates `events/{id}` = `{id}` if missing, then renders `Event`.
 4. `tv/event.js` `Event`: one box per team in `evnt.teams` (sorted by name) with three checkboxes, the ♀/♂ counters and `Pussies`. Below it, `CreateTeam` (`tv/teams.js`) offers the user's profile teams that aren't in the event yet.
 5. `tv/pussie.js` `Pussies`: the roster, then a pre-filled row for the current user if they aren't on it ("du bist noch nicht dabei"), then an empty "Pickup hinzufügen" row with an editable name. `Pussie` is one row; its save button appears once a field changed, delete asks `window.confirm`.
-6. Every change calls `updateEventDocument(evnt.id, {[team]: wholeTeamObject})` (`src/lib/firebase_event.js`), which writes and returns the re-read doc; `onEventChange` puts it into `Turnierverwaltung`'s state. Errors go to the red box in `Event` (`setError`/`setDetail` are passed down to `Pussies`).
+6. Every change calls `setEventField(evnt.id, path, value)` (`src/lib/firebase_event.js`), which writes only that one field below `teams` (`[team, "pussies", name]`, `[team, "contacted"]`, …; `deleteField()` removes it) and returns the re-read doc. Never write a whole team or event from client state: that wipes what others saved since the page loaded (`tv/concurrent_edits.test.js`). Then `onEventChange` puts it into `Turnierverwaltung`'s state. Errors go to the red box in `Event` (`setError`/`setDetail` are passed down to `Pussies`).
 
 ### Data model (Firestore)
 
@@ -77,11 +77,10 @@ events/{year}_{slug}  { id, teams: { [teamName]: {
 
 ### Tests
 
-`src/components/tv/*.test.js`, `src/lib/firebase_*.test.js` run against the in-memory Firestore in `jest/firestore-mock.js`, which only implements `doc`, `collection`, `getDoc`, `setDoc`, `updateDoc`, `getDocs` (`jest/setup.js` mocks a fixed set of `firebase/auth` functions). Using another SDK function (`onSnapshot`, `runTransaction`, `deleteField`, …) means adding it to the mock first.
+`src/components/tv/*.test.js`, `src/lib/firebase_*.test.js` run against the in-memory Firestore in `jest/firestore-mock.js`, which only implements `doc`, `collection`, `getDoc`, `setDoc`, `updateDoc` (incl. the `FieldPath` form), `getDocs`, `FieldPath`, `deleteField` (`jest/setup.js` mocks a fixed set of `firebase/auth` functions). Using another SDK function (`onSnapshot`, `runTransaction`, …) means adding it to the mock first.
 
 ### Quirks / improvement candidates
 
-- **Lost updates**: `updateEventDocument` re-reads the doc, but the edited team is replaced wholesale by the caller's client-side copy (`{...current_team, …}`). Two people editing the same team: last write wins, and rows the other person added vanish. Fix with `FieldPath` updates per player (`deleteField()` for delete) or a transaction.
 - No live updates (no `onSnapshot`): other people's changes show only after a reload or your next save.
 - "Team hinzufügen" without picking a team adds a team named `"null"` (`CreateTeam` state starts as `null`). `eventHasTeam` in `event.js` never matches (`Set.has(fn)`), so only the picker's filtering prevents duplicates.
 - No UI to remove a team from an event or to create a team.

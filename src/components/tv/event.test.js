@@ -6,11 +6,11 @@ import { UserContext } from "../../context/UserProvider"
 jest.mock("../../lib/firebase", () => ({ auth: {}, db: {}, default: {} }))
 jest.mock("../../lib/firebase_event", () => ({
   generateEventDocument: jest.fn(),
-  updateEventDocument: jest.fn(),
+  setEventField: jest.fn(),
   getEventDocument: jest.fn(),
 }))
 
-import { updateEventDocument } from "../../lib/firebase_event"
+import { setEventField } from "../../lib/firebase_event"
 
 const renderEvent = (
   evnt,
@@ -67,7 +67,7 @@ describe("Event", () => {
 
   it("toggles a team status via the checkbox and propagates the updated event", async () => {
     const onUpdate = jest.fn()
-    updateEventDocument.mockResolvedValue({ id: "e1", updated: true })
+    setEventField.mockResolvedValue({ id: "e1", updated: true })
     render(
       <UserContext.Provider
         value={{ user: { displayName: "pickup", teams: [] }, isLoading: false }}
@@ -79,15 +79,13 @@ describe("Event", () => {
     const checkboxes = screen.getAllByRole("checkbox")
     fireEvent.click(checkboxes[0])
 
-    await waitFor(() => expect(updateEventDocument).toHaveBeenCalled())
-    expect(updateEventDocument).toHaveBeenCalledWith("e1", {
-      teamA: { ...teamA, contacted: false },
-    })
+    await waitFor(() => expect(setEventField).toHaveBeenCalled())
+    expect(setEventField).toHaveBeenCalledWith("e1", ["teamA", "contacted"], false)
     expect(onUpdate).toHaveBeenCalledWith({ id: "e1", updated: true })
   })
 
   it("shows an error when a status toggle fails", async () => {
-    updateEventDocument.mockRejectedValue({
+    setEventField.mockRejectedValue({
       code: "permission-denied",
       message: "No permission.",
     })
@@ -112,7 +110,7 @@ describe("Event", () => {
 
   it("counts confirmed players per sex and allows adjusting the requirement", async () => {
     const onUpdate = jest.fn()
-    updateEventDocument.mockResolvedValue({ id: "e1" })
+    setEventField.mockResolvedValue({ id: "e1" })
     render(
       <UserContext.Provider
         value={{ user: { displayName: "pickup", teams: [] }, isLoading: false }}
@@ -129,17 +127,13 @@ describe("Event", () => {
     const plusButtons = screen.getAllByRole("button", { name: "+" })
     fireEvent.click(plusButtons[0])
     await waitFor(() =>
-      expect(updateEventDocument).toHaveBeenCalledWith("e1", {
-        teamA: { ...teamA, required_female: 3 },
-      })
+      expect(setEventField).toHaveBeenCalledWith("e1", ["teamA", "required_female"], 3)
     )
 
     const minusButtons = screen.getAllByRole("button", { name: "-" })
     fireEvent.click(minusButtons[0])
     await waitFor(() =>
-      expect(updateEventDocument).toHaveBeenLastCalledWith("e1", {
-        teamA: { ...teamA, required_female: 1 },
-      })
+      expect(setEventField).toHaveBeenLastCalledWith("e1", ["teamA", "required_female"], 1)
     )
   })
 

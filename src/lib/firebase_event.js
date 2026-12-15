@@ -1,15 +1,11 @@
-import {doc, setDoc, getDoc, updateDoc} from "firebase/firestore";
+import {doc, setDoc, getDoc, updateDoc, FieldPath} from "firebase/firestore";
 import {db} from "./firebase";
 
-export const updateEventDocument = async (id, team) => {
-  if (!id || !team) return;
-
-  const existingDoc = await getEventDocument(id);
-  const newDoc = {...existingDoc, teams: {...existingDoc.teams, ...team}}
-  // console.log(`Updating event doc (${id}, ${JSON.stringify(team)}). New value = ${JSON.stringify(newDoc)}`);
-
-  await updateDoc(doc(db, `events/${id}`), newDoc);
-
+// Writes one field below `teams`, e.g. path [team, "pussies", name] or [team, "contacted"];
+// pass deleteField() as value to remove it. Only that field changes, so edits others made
+// to the event since this page loaded survive. Returns the re-read event.
+export const setEventField = async (id, path, value) => {
+  await updateDoc(doc(db, `events/${id}`), new FieldPath("teams", ...path), value);
   return getEventDocument(id);
 };
 

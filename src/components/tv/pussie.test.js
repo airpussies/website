@@ -2,10 +2,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { Pussie, Pussies } from "./pussie"
 
 jest.mock("../../lib/firebase_event", () => ({
-  updateEventDocument: jest.fn(),
+  setEventField: jest.fn(),
 }))
 
-import { updateEventDocument } from "../../lib/firebase_event"
+import { setEventField } from "../../lib/firebase_event"
+import { deleteField } from "firebase/firestore"
 
 const fakePussie = {
   state: "yep",
@@ -205,7 +206,7 @@ describe("Pussies (team roster)", () => {
 
   it("saves an edited row via the update event document call", async () => {
     const onEventChange = jest.fn()
-    updateEventDocument.mockResolvedValue({ id: "e1" })
+    setEventField.mockResolvedValue({ id: "e1" })
     renderPussies({ onEventChange })
 
     // find anna's row (the first one, sorted "yep" first) via its name input
@@ -217,16 +218,18 @@ describe("Pussies (team roster)", () => {
     expect(saveButton).not.toHaveAttribute("hidden")
     fireEvent.click(saveButton)
 
-    await waitFor(() => expect(updateEventDocument).toHaveBeenCalled())
-    const [, payload] = updateEventDocument.mock.calls[0]
-    expect(payload.airpussies.pussies.anna.travel).toBe("With a bus")
-    expect(payload.airpussies.pussies.bob).toEqual(team.pussies.bob)
+    await waitFor(() => expect(setEventField).toHaveBeenCalled())
+    expect(setEventField).toHaveBeenCalledWith(
+      "e1",
+      ["airpussies", "pussies", "anna"],
+      { ...team.pussies.anna, travel: "With a bus", accommodation: "" }
+    )
     expect(onEventChange).toHaveBeenCalledWith({ id: "e1" })
   })
 
   it("deletes a row after confirmation", async () => {
     const onEventChange = jest.fn()
-    updateEventDocument.mockResolvedValue({ id: "e1" })
+    setEventField.mockResolvedValue({ id: "e1" })
     window.confirm = jest.fn(() => true)
     renderPussies({ onEventChange })
 
@@ -235,20 +238,19 @@ describe("Pussies (team roster)", () => {
       annaField.querySelector('button[aria-label="Löschen anna"]')
     )
 
-    await waitFor(() => expect(updateEventDocument).toHaveBeenCalled())
-    const [, payload] = updateEventDocument.mock.calls[0]
-    expect(payload.airpussies.pussies.anna).toBeUndefined()
-    expect(Object.keys(payload.airpussies.pussies).sort()).toEqual([
-      "bob",
-      "carla",
-    ])
+    await waitFor(() => expect(setEventField).toHaveBeenCalled())
+    expect(setEventField).toHaveBeenCalledWith(
+      "e1",
+      ["airpussies", "pussies", "anna"],
+      deleteField()
+    )
     expect(onEventChange).toHaveBeenCalledWith({ id: "e1" })
   })
 
   it("shows an error when deleting fails", async () => {
     const setError = jest.fn()
     const setDetail = jest.fn()
-    updateEventDocument.mockRejectedValue({
+    setEventField.mockRejectedValue({
       code: "permission-denied",
       message: "No permission.",
     })

@@ -1,5 +1,5 @@
-import { updateEventDocument } from "../../lib/firebase_event"
-import { removeKeyFromObj } from "../../utils/helpers"
+import { deleteField } from "firebase/firestore"
+import { setEventField } from "../../lib/firebase_event"
 import React, { useState } from "react"
 
 const CommentMouseOver = props => {
@@ -200,18 +200,13 @@ export const Pussies = props => {
     current_user?.displayName
   )
 
-  const upsertUser = async (event, data) => {
-    const { name, entry } = data
+  const savePussie = async (name, value) => {
     try {
-      const updated_event = await updateEventDocument(evnt.id, {
-        [team]: {
-          ...current_team,
-          pussies: {
-            ...current_team.pussies,
-            [name]: entry,
-          },
-        },
-      })
+      const updated_event = await setEventField(
+        evnt.id,
+        [team, "pussies", name],
+        value
+      )
       onEventChange(updated_event)
     } catch (error) {
       const { code, message } = error
@@ -219,23 +214,8 @@ export const Pussies = props => {
       props.setDetail(message)
     }
   }
-
-  const delUser = async (event, name) => {
-    // console.log(`delUser(${name})`);
-    try {
-      const updated_event = await updateEventDocument(evnt.id, {
-        [team]: {
-          ...current_team,
-          pussies: removeKeyFromObj(current_team.pussies, key => key !== name),
-        },
-      })
-      onEventChange(updated_event)
-    } catch (error) {
-      const { code, message } = error
-      props.setError(`Operation fehlgeschlagen. (${code})`)
-      props.setDetail(message)
-    }
-  }
+  const upsertUser = (event, { name, entry }) => savePussie(name, entry)
+  const delUser = (event, name) => savePussie(name, deleteField())
 
   return (
     <div>
