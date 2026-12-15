@@ -10,6 +10,7 @@ import {
   generateEventDocument,
   getEventDocument,
   setEventField,
+  watchEvent,
 } from "../lib/firebase_event"
 import { deleteField, FieldPath, setDoc, updateDoc } from "firebase/firestore"
 import { mock } from "firebase/firestore"
@@ -68,22 +69,42 @@ describe("setEventField", () => {
     jest.clearAllMocks()
   })
 
-  it("writes only the given field below teams and returns the re-read event", async () => {
-    const result = await setEventField("e1", ["a", "pussies", "bert"], { state: "maybe" })
+  it("writes only the given field below teams", async () => {
+    await setEventField("e1", ["a", "pussies", "bert"], { state: "maybe" })
 
     expect(updateDoc).toHaveBeenCalledWith({ path: "events/e1" }, new FieldPath("teams", "a", "pussies", "bert"), {
       state: "maybe",
     })
-    expect(result.teams.a).toEqual({
+    expect(mock.store.docs.get("events/e1").teams.a).toEqual({
       contacted: false,
       pussies: { anna: { state: "yep" }, bert: { state: "maybe" } },
     })
   })
 
   it("removes a field given deleteField()", async () => {
-    const result = await setEventField("e1", ["a", "pussies", "anna"], deleteField())
+    await setEventField("e1", ["a", "pussies", "anna"], deleteField())
 
-    expect(result.teams.a).toEqual({ contacted: false, pussies: {} })
+    expect(mock.store.docs.get("events/e1").teams.a).toEqual({ contacted: false, pussies: {} })
+  })
+})
+
+describe("watchEvent", () => {
+  beforeEach(() => {
+    mock.store.docs.clear()
+    mock.store.docs.set("events/e1", { id: "e1", teams: {} })
+  })
+
+  it("reports the event now and after every change, until unsubscribed", async () => {
+    const onChange = jest.fn()
+    const unsubscribe = watchEvent("e1", onChange)
+    expect(onChange).toHaveBeenLastCalledWith({ id: "e1", teams: {} })
+
+    await setEventField("e1", ["a"], { contacted: true })
+    expect(onChange).toHaveBeenLastCalledWith({ id: "e1", teams: { a: { contacted: true } } })
+
+    unsubscribe()
+    await setEventField("e1", ["b"], {})
+    expect(onChange).toHaveBeenCalledTimes(2)
   })
 })
 

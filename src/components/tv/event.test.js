@@ -19,7 +19,7 @@ const renderEvent = (
 ) =>
   render(
     <UserContext.Provider value={{ user, isLoading }}>
-      <Event evnt={evnt} onEventChange={() => {}} />
+      <Event evnt={evnt} />
     </UserContext.Provider>
   )
 
@@ -65,14 +65,13 @@ describe("Event", () => {
     expect(screen.getAllByText("nope").length).toBeGreaterThan(0)
   })
 
-  it("toggles a team status via the checkbox and propagates the updated event", async () => {
-    const onUpdate = jest.fn()
-    setEventField.mockResolvedValue({ id: "e1", updated: true })
+  it("toggles a team status via the checkbox", async () => {
+    setEventField.mockResolvedValue()
     render(
       <UserContext.Provider
         value={{ user: { displayName: "pickup", teams: [] }, isLoading: false }}
       >
-        <Event evnt={{ id: "e1", teams: { teamA } }} onEventChange={onUpdate} />
+        <Event evnt={{ id: "e1", teams: { teamA } }} />
       </UserContext.Provider>
     )
 
@@ -81,7 +80,6 @@ describe("Event", () => {
 
     await waitFor(() => expect(setEventField).toHaveBeenCalled())
     expect(setEventField).toHaveBeenCalledWith("e1", ["teamA", "contacted"], false)
-    expect(onUpdate).toHaveBeenCalledWith({ id: "e1", updated: true })
   })
 
   it("shows an error when a status toggle fails", async () => {
@@ -93,7 +91,7 @@ describe("Event", () => {
       <UserContext.Provider
         value={{ user: { displayName: "pickup", teams: [] }, isLoading: false }}
       >
-        <Event evnt={{ id: "e1", teams: { teamA } }} onEventChange={() => {}} />
+        <Event evnt={{ id: "e1", teams: { teamA } }} />
       </UserContext.Provider>
     )
 
@@ -106,16 +104,16 @@ describe("Event", () => {
       )
     ).toBeInTheDocument()
     expect(screen.getByText("No permission.")).toBeInTheDocument()
+    expect(checkboxes[0]).toBeChecked() // still shows the saved value (teamA.contacted)
   })
 
   it("counts confirmed players per sex and allows adjusting the requirement", async () => {
-    const onUpdate = jest.fn()
-    setEventField.mockResolvedValue({ id: "e1" })
+    setEventField.mockResolvedValue()
     render(
       <UserContext.Provider
         value={{ user: { displayName: "pickup", teams: [] }, isLoading: false }}
       >
-        <Event evnt={{ id: "e1", teams: { teamA } }} onEventChange={onUpdate} />
+        <Event evnt={{ id: "e1", teams: { teamA } }} />
       </UserContext.Provider>
     )
 

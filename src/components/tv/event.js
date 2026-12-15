@@ -72,7 +72,7 @@ const PlayersRequired = (props) => {
  * @constructor
  */
 export const Event = (props) => {
-    const {evnt, onEventChange} = props;
+    const {evnt} = props;
     const {user, isLoading} = useContext(UserContext);
     const [myTeams, setMyTeams] = useState(new Set([]))
 
@@ -97,7 +97,7 @@ export const Event = (props) => {
       const old_teams = evnt.teams === undefined ? [] : evnt.teams || []
       if (!eventHasTeam(old_teams, team_name)) {
         try {
-          const updated_event = await setEventField(evnt.id, [team_name], {
+          await setEventField(evnt.id, [team_name], {
             contacted: false,
             spot_confirmed: false,
             fee_payed: false,
@@ -105,7 +105,6 @@ export const Event = (props) => {
             required_male: 5,
             pussies: {}
           });
-          onEventChange(updated_event);
         } catch (error) {
           const {code, message} = error;
           setError(`Event konnte nicht gespeichert werden. (${code})`);
@@ -118,8 +117,7 @@ export const Event = (props) => {
 
     const save = async (path, value) => {
       try {
-        const updated_event = await setEventField(evnt.id, path, value)
-        onEventChange(updated_event);
+        await setEventField(evnt.id, path, value)
       } catch (error) {
         const {code, message} = error;
         setError(`Event konnte nicht gespeichert werden. (${code})`);
@@ -152,8 +150,8 @@ export const Event = (props) => {
                 <span className="tag is-dark">kontaktiert?</span>
                 <span
                   className={"tag " + (value.contacted ? "is-primary" : "is-danger")}>{value.contacted ? 'yep' : 'nope'}&nbsp;
-                  <input type="checkbox" defaultChecked={value.contacted}
-                         onClick={() => save([team, "contacted"], !value.contacted)}/></span>
+                  <input type="checkbox" checked={value.contacted}
+                         onChange={() => save([team, "contacted"], !value.contacted)}/></span>
               </div>
             </div>
             <div className="control">
@@ -161,8 +159,8 @@ export const Event = (props) => {
                 <span className="tag is-dark">Spot sicher?</span>
                 <span
                   className={"tag " + (value.spot_confirmed ? "is-primary" : "is-danger")}>{value.spot_confirmed ? 'yep' : 'nope'}&nbsp;
-                  <input type="checkbox" defaultChecked={value.spot_confirmed}
-                         onClick={() => save([team, "spot_confirmed"], !value.spot_confirmed)}/></span>
+                  <input type="checkbox" checked={value.spot_confirmed}
+                         onChange={() => save([team, "spot_confirmed"], !value.spot_confirmed)}/></span>
               </div>
             </div>
             <div className="control">
@@ -170,8 +168,8 @@ export const Event = (props) => {
                 <span className="tag is-dark">Team fee Bezahlt?</span>
                 <span
                   className={"tag " + (value.fee_payed ? "is-primary" : "is-danger")}>{value.fee_payed ? 'yep' : 'nope'}&nbsp;
-                  <input type="checkbox" defaultChecked={value.fee_payed}
-                         onClick={() => save([team, "fee_payed"], !value.fee_payed)}/></span>
+                  <input type="checkbox" checked={value.fee_payed}
+                         onChange={() => save([team, "fee_payed"], !value.fee_payed)}/></span>
               </div>
             </div>
             <PlayersRequired
@@ -193,7 +191,6 @@ export const Event = (props) => {
               evnt={evnt}
               team={team}
               current_user={user}
-              onEventChange={onEventChange}
               setError={setError}
               setDetail={setDetail}
             /> : <>Loading</>}

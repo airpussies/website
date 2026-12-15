@@ -1,9 +1,10 @@
-import { fireEvent, render, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, render, waitFor, within } from "@testing-library/react"
 import React from "react"
-import { _store as store } from "firebase/firestore"
+import { _store as store, doc, FieldPath, updateDoc } from "firebase/firestore"
 import { UserContext } from "../../context/UserProvider"
 import { getEventDocument } from "../../lib/firebase_event"
 import { Event } from "./event"
+import Turnierverwaltung from "./turnierverwaltung"
 
 // Real firebase_event.js against the in-memory Firestore from jest/setup.js.
 jest.mock("../../lib/firebase", () => ({ auth: {}, db: {}, default: {} }))
@@ -21,7 +22,7 @@ const team = {
 const openTab = (displayName, evnt) =>
   render(
     <UserContext.Provider value={{ user: { displayName, teams: [] }, isLoading: false }}>
-      <Event evnt={evnt} onEventChange={() => {}} />
+      <Event evnt={evnt} />
     </UserContext.Provider>
   ).container
 
@@ -46,5 +47,25 @@ describe("two people editing the same team", () => {
     await waitFor(() => expect(store.docs.get("events/e1").teams.airpussies.contacted).toBe(true))
 
     expect(Object.keys(store.docs.get("events/e1").teams.airpussies.pussies).sort()).toEqual(["anna", "bert"])
+  })
+
+  it("shows changes someone else makes while the page is open", async () => {
+    const carlasPage = render(
+      <UserContext.Provider value={{ user: { displayName: "carla", teams: [] }, isLoading: false }}>
+        <Turnierverwaltung event_id="e1" />
+      </UserContext.Provider>
+    ).container
+    await within(carlasPage).findByDisplayValue("anna")
+
+    // someone else, in another browser
+    const remote = (path, value) =>
+      act(() => updateDoc(doc(null, "events/e1"), new FieldPath("teams", "airpussies", ...path), value))
+    await remote(["pussies", "bert"], { state: "yep", sex: "male" })
+    await remote(["pussies", "anna", "travel"], "Zug am Fr.")
+    await remote(["contacted"], true)
+
+    expect(await within(carlasPage).findByDisplayValue("bert")).toBeInTheDocument()
+    expect(within(carlasPage).getByDisplayValue("Zug am Fr.")).toBeInTheDocument()
+    expect(within(carlasPage).getAllByRole("checkbox")[0]).toBeChecked()
   })
 })

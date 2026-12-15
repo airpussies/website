@@ -50,10 +50,10 @@ A sign-up sheet per tournament: which of your teams go, the team's logistics (co
 
 1. `src/templates/report.js` (every `/turniere/:year/:slug/` page, past or future) renders `<Turnierverwaltung event_id="{year}_{slug}">`.
 2. `Layout` wraps every page in `UserProvider` (`src/context/UserProvider.jsx`), so it remounts on every navigation: `onAuthStateChanged` → `generateUserDocument` → context `{user, isLoading}`. `user` is `null` while loading and **`undefined` when signed out**; components and the navbar check `user !== undefined`.
-3. `tv/turnierverwaltung.js`: signed out → "nur registrierten Nutzern" box. Signed in → `generateEventDocument(event_id)` creates `events/{id}` = `{id}` if missing, then renders `Event`.
+3. `tv/turnierverwaltung.js`: signed out → "nur registrierten Nutzern" box. Signed in → `generateEventDocument(event_id)` creates `events/{id}` = `{id}` if missing, then `watchEvent` (`onSnapshot`) keeps `evnt` current — every change, yours or someone else's, arrives there — and renders `Event`.
 4. `tv/event.js` `Event`: one box per team in `evnt.teams` (sorted by name) with three checkboxes, the ♀/♂ counters and `Pussies`. Below it, `CreateTeam` (`tv/teams.js`) offers the user's profile teams that aren't in the event yet.
 5. `tv/pussie.js` `Pussies`: the roster, then a pre-filled row for the current user if they aren't on it ("du bist noch nicht dabei"), then an empty "Pickup hinzufügen" row with an editable name. `Pussie` is one row; its save button appears once a field changed, delete asks `window.confirm`.
-6. Every change calls `setEventField(evnt.id, path, value)` (`src/lib/firebase_event.js`), which writes only that one field below `teams` (`[team, "pussies", name]`, `[team, "contacted"]`, …; `deleteField()` removes it) and returns the re-read doc. Never write a whole team or event from client state: that wipes what others saved since the page loaded (`tv/concurrent_edits.test.js`). Then `onEventChange` puts it into `Turnierverwaltung`'s state. Errors go to the red box in `Event` (`setError`/`setDetail` are passed down to `Pussies`).
+6. Every change calls `setEventField(evnt.id, path, value)` (`src/lib/firebase_event.js`), which writes only that one field below `teams` (`[team, "pussies", name]`, `[team, "contacted"]`, …; `deleteField()` removes it). The new state comes back through the subscription, not from the write. Never write a whole team or event from client state: that wipes what others saved since the page loaded (`tv/concurrent_edits.test.js`). The UI must follow `evnt`: checkboxes are controlled, and `Pussie` rows are keyed by name + data so a row redraws when it changes (dropping unsaved typing in that row). Errors go to the red box in `Event` (`setError`/`setDetail` are passed down to `Pussies`).
 
 ### Data model (Firestore)
 
@@ -77,15 +77,13 @@ events/{year}_{slug}  { id, teams: { [teamName]: {
 
 ### Tests
 
-`src/components/tv/*.test.js`, `src/lib/firebase_*.test.js` run against the in-memory Firestore in `jest/firestore-mock.js`, which only implements `doc`, `collection`, `getDoc`, `setDoc`, `updateDoc` (incl. the `FieldPath` form), `getDocs`, `FieldPath`, `deleteField` (`jest/setup.js` mocks a fixed set of `firebase/auth` functions). Using another SDK function (`onSnapshot`, `runTransaction`, …) means adding it to the mock first.
+`src/components/tv/*.test.js`, `src/lib/firebase_*.test.js` run against the in-memory Firestore in `jest/firestore-mock.js`, which only implements `doc`, `collection`, `getDoc`, `onSnapshot` (writes notify it synchronously), `setDoc`, `updateDoc` (incl. the `FieldPath` form), `getDocs`, `FieldPath`, `deleteField` (`jest/setup.js` mocks a fixed set of `firebase/auth` functions). Using another SDK function (`runTransaction`, `query`, …) means adding it to the mock first.
 
 ### Quirks / improvement candidates
 
-- No live updates (no `onSnapshot`): other people's changes show only after a reload or your next save.
 - "Team hinzufügen" without picking a team adds a team named `"null"` (`CreateTeam` state starts as `null`). `eventHasTeam` in `event.js` never matches (`Set.has(fn)`), so only the picker's filtering prevents duplicates.
 - No UI to remove a team from an event or to create a team.
 - Dead code: `CreateEvent` and the `'non_existent'` branch in `turnierverwaltung.js` (the doc is always created lazily; `CreateEvent` also calls an `onEventCreate` prop it's never given).
-- Team checkboxes are uncontrolled (`defaultChecked` + `onClick`): after a failed save the checkbox stays flipped.
 - Profile `sex: "other"` has no option in the roster row's select, and the counters only know female/male.
 - `/users/logout/` doesn't sign out; only the navbar "Logout" calls `signOut`.
 - Player rows reuse `id="state"` / `id="sex"` (duplicate ids), and there's leftover `console.log` everywhere.

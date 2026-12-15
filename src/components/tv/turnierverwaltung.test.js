@@ -7,11 +7,13 @@ import { UserContext } from "../../context/UserProvider"
 jest.mock("../../lib/firebase", () => ({ auth: {}, db: {}, default: {} }))
 jest.mock("../../lib/firebase_event", () => ({
   generateEventDocument: jest.fn(),
-  updateEventDocument: jest.fn(),
-  getEventDocument: jest.fn(),
+  watchEvent: jest.fn(),
 }))
 
-import { generateEventDocument } from "../../lib/firebase_event"
+import { generateEventDocument, watchEvent } from "../../lib/firebase_event"
+
+// what the subscription delivers once the event doc exists
+const deliver = evnt => watchEvent.mockImplementation((id, onChange) => (onChange(evnt), () => {}))
 
 const renderTv = (value, props = { event_id: "e1" }) =>
   render(
@@ -39,7 +41,8 @@ describe("Turnierverwaltung", () => {
   })
 
   it("shows the event editor once the event document exists", async () => {
-    generateEventDocument.mockResolvedValue({
+    generateEventDocument.mockResolvedValue()
+    deliver({
       id: "e1",
       teams: {
         "team a": {
@@ -66,8 +69,8 @@ describe("Turnierverwaltung", () => {
   })
 
   it("shows a create form when the event document could not be loaded", async () => {
-    generateEventDocument.mockResolvedValue({ id: "non_existent" })
-    const onEventCreated = jest.fn()
+    generateEventDocument.mockResolvedValue()
+    deliver({ id: "non_existent" })
 
     render(
       <UserContext.Provider value={{ user: { uid: "u1" }, isLoading: false }}>

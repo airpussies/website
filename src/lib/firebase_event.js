@@ -1,13 +1,16 @@
-import {doc, setDoc, getDoc, updateDoc, FieldPath} from "firebase/firestore";
+import {doc, setDoc, getDoc, updateDoc, onSnapshot, FieldPath} from "firebase/firestore";
 import {db} from "./firebase";
 
 // Writes one field below `teams`, e.g. path [team, "pussies", name] or [team, "contacted"];
 // pass deleteField() as value to remove it. Only that field changes, so edits others made
-// to the event since this page loaded survive. Returns the re-read event.
-export const setEventField = async (id, path, value) => {
-  await updateDoc(doc(db, `events/${id}`), new FieldPath("teams", ...path), value);
-  return getEventDocument(id);
-};
+// to the event since this page loaded survive. The new state arrives via watchEvent.
+export const setEventField = (id, path, value) =>
+  updateDoc(doc(db, `events/${id}`), new FieldPath("teams", ...path), value);
+
+// Calls onChange with the event now and on every change (local writes right away).
+// Returns the unsubscribe function.
+export const watchEvent = (id, onChange, onError) =>
+  onSnapshot(doc(db, `events/${id}`), snap => onChange({id, ...(snap.data() || {})}), onError);
 
 
 export const generateEventDocument = async (id, additionalData) => {

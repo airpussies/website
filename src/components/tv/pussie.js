@@ -194,7 +194,7 @@ export const Pussie = props => {
  * @constructor
  */
 export const Pussies = props => {
-  const { current_user, evnt, team, onEventChange } = props
+  const { current_user, evnt, team } = props
   const current_team = evnt.teams[team]
   const user_enlisted = new Set(Object.keys(current_team?.pussies || {})).has(
     current_user?.displayName
@@ -202,12 +202,7 @@ export const Pussies = props => {
 
   const savePussie = async (name, value) => {
     try {
-      const updated_event = await setEventField(
-        evnt.id,
-        [team, "pussies", name],
-        value
-      )
-      onEventChange(updated_event)
+      await setEventField(evnt.id, [team, "pussies", name], value)
     } catch (error) {
       const { code, message } = error
       props.setError(`Operation fehlgeschlagen. (${code})`)
@@ -243,7 +238,9 @@ export const Pussies = props => {
         })
         .map(([player_name, data], i) => (
           <Pussie
-            key={player_name}
+            // redraw the row when its data changes (someone else saved it);
+            // ponytail: drops unsaved typing in that row, merge per field if that bites
+            key={player_name + JSON.stringify(data)}
             allowDisplayNameChange={false}
             name={player_name}
             pussie={data}

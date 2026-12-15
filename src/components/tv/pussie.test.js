@@ -160,7 +160,6 @@ describe("Pussies (team roster)", () => {
         evnt={evnt}
         team="airpussies"
         current_user={user}
-        onEventChange={jest.fn()}
         setError={jest.fn()}
         setDetail={jest.fn()}
         {...overrides}
@@ -205,9 +204,8 @@ describe("Pussies (team roster)", () => {
   })
 
   it("saves an edited row via the update event document call", async () => {
-    const onEventChange = jest.fn()
-    setEventField.mockResolvedValue({ id: "e1" })
-    renderPussies({ onEventChange })
+    setEventField.mockResolvedValue()
+    renderPussies()
 
     // find anna's row (the first one, sorted "yep" first) via its name input
     const annaField = screen.getByDisplayValue("anna").closest(".field")
@@ -224,14 +222,12 @@ describe("Pussies (team roster)", () => {
       ["airpussies", "pussies", "anna"],
       { ...team.pussies.anna, travel: "With a bus", accommodation: "" }
     )
-    expect(onEventChange).toHaveBeenCalledWith({ id: "e1" })
   })
 
   it("deletes a row after confirmation", async () => {
-    const onEventChange = jest.fn()
-    setEventField.mockResolvedValue({ id: "e1" })
+    setEventField.mockResolvedValue()
     window.confirm = jest.fn(() => true)
-    renderPussies({ onEventChange })
+    renderPussies()
 
     const annaField = screen.getByDisplayValue("anna").closest(".field")
     fireEvent.click(
@@ -244,7 +240,6 @@ describe("Pussies (team roster)", () => {
       ["airpussies", "pussies", "anna"],
       deleteField()
     )
-    expect(onEventChange).toHaveBeenCalledWith({ id: "e1" })
   })
 
   it("shows an error when deleting fails", async () => {
