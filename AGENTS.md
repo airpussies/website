@@ -51,14 +51,14 @@ A sign-up sheet per tournament: which of your teams go, the team's logistics (co
 1. `src/templates/report.js` (every `/turniere/:year/:slug/` page, past or future) renders `<Turnierverwaltung event_id="{year}_{slug}">`.
 2. `Layout` wraps every page in `UserProvider` (`src/context/UserProvider.jsx`), so it remounts on every navigation: `onAuthStateChanged` → `generateUserDocument` → context `{user, isLoading}`. `user` is `null` while loading and **`undefined` when signed out**; components check `isLoading || user === undefined`, the navbar `!!user` (loading counts as signed out: the static HTML is built in that state).
 3. `tv/turnierverwaltung.js`: signed out → "nur registrierten Nutzern" box. Signed in → `generateEventDocument(event_id)` creates `events/{id}` = `{id}` if missing, then `watchEvent` (`onSnapshot`) keeps `evnt` current — every change, yours or someone else's, arrives there — and renders `Event`.
-4. `tv/event.js` `Event`: one box per team in `evnt.teams` (sorted by name) with three checkboxes, the FMP/MMP counters and `Pussies`. Below it, `CreateTeam` (`tv/teams.js`) offers the user's profile teams that aren't in the event yet.
+4. `tv/event.js` `Event`: one box per team in `evnt.teams` (sorted by name) with a trash button (removes the team, only while its roster is empty: no roles, so nobody can wipe a roster), three checkboxes, the FMP/MMP counters and `Pussies`. Below it, `CreateTeam` (`tv/teams.js`) offers the user's profile teams that aren't in the event yet.
 5. `tv/pussie.js` `Pussies`: the roster, then a pre-filled row for the current user if they aren't on it ("du bist noch nicht dabei"), then an empty "Pickup hinzufügen" row with an editable name. `Pussie` is one row; its save button appears once a field changed, delete asks `window.confirm`.
 6. Every change calls `setEventField(evnt.id, path, value)` (`src/lib/firebase_event.js`), which writes only that one field below `teams` (`[team, "pussies", name]`, `[team, "contacted"]`, …; `deleteField()` removes it). The new state comes back through the subscription, not from the write. Never write a whole team or event from client state: that wipes what others saved since the page loaded (`tv/concurrent_edits.test.js`). The UI must follow `evnt`: checkboxes are controlled, and `Pussie` rows are keyed by name + data so a row redraws when it changes (dropping unsaved typing in that row). Errors go to the red box in `Event` (`setError`/`setDetail` are passed down to `Pussies`).
 
 ### Data model (Firestore)
 
 ```
-teams/{autoId}        { name }                      // no UI to create one
+teams/{autoId}        { name }                      // created in the Firebase console only
 users/{uid}           { displayName, email, sex: "female" | "male" | "none", secret, teams: [teamName] }
 events/{year}_{slug}  { id, teams: { [teamName]: {
                           contacted, spot_confirmed, fee_payed: bool,   // default false
@@ -82,7 +82,7 @@ events/{year}_{slug}  { id, teams: { [teamName]: {
 
 ### Quirks / improvement candidates
 
-- No UI to remove a team from an event or to create a team.
+- New teams (the `teams` collection) can only be created in the Firebase console, on purpose: there are no roles, and teams are referenced by name, so typos and near-duplicates would stick.
 - Two people adding the *same* team in the same second: the later write replaces the earlier (roster still empty then, so harmless in practice). `addTeamToEvent` refuses to overwrite a team the page already knows about; a transaction would close the gap.
 - **Safari against `localhost`** (to investigate): the console shows `Fetch API cannot load https://firestore.googleapis.com/…/Listen/channel?…&AID=13… due to access control checks`. `AID=13` means the channel had already delivered data, so this is probably Safari's misleading message for a request the SDK cancelled (stream recycled, or unsubscribed on navigation), not a CORS block. Open questions: does the roster load and does a second window update live in Safari; was it a private window (Advanced Tracking Protection) or a content blocker; does Chrome work? If data really doesn't arrive in Safari only, try `initializeFirestore(app, { experimentalForceLongPolling: true })` in `src/lib/firebase.js`.
 - Player rows reuse `id="state"` / `id="sex"` (duplicate ids), and there's leftover `console.log` everywhere.
@@ -101,7 +101,7 @@ Unit tests mock Firebase, so changes to auth/Firestore code need a manual run ag
 Gotchas:
 
 - Every page writes to the live database. Opening a tournament page while signed in creates `events/{year}_{slug}` if missing. Always delete what you add.
-- Don't click "Team hinzufügen" — there's no UI to remove a team from an event. Don't trigger password reset or sign-up (real emails / real accounts).
+- "Team hinzufügen" writes to the live event: remove the team again with its trash button (only possible while its roster is empty). Don't trigger password reset or sign-up (real emails / real accounts).
 - The delete button calls `window.confirm`, which blocks browser automation. Run `window.confirm = () => true` on the page first.
 - Player rows reuse `id="state"` / `id="sex"`, so accessibility-tree lookups grab the wrong row. Locate a row by its `input[name=name]` value inside the team's `.box` (team name is the box's `h4`).
 - The console should be clean. React errors #418/#423 are hydration mismatches — a regression (see "Hydration rules" above). To reproduce Netlify, build with `TZ=UTC npm run build`. Firebase problems show up as `FirebaseError` / "Operation fehlgeschlagen".

@@ -1,4 +1,5 @@
 import React, {useContext, useEffect, useState} from "react";
+import {deleteField} from "firebase/firestore";
 import {UserContext} from "../../context/UserProvider";
 import {setEventField} from "../../lib/firebase_event";
 import {count} from "../../utils/helpers";
@@ -85,6 +86,13 @@ export const Event = (props) => {
       }
     };
 
+    // no roles: anyone could wipe a roster, so only empty teams can be removed
+    const hasPlayers = team => Object.keys(team.pussies || {}).length > 0;
+
+    const removeTeam = team => {
+      if (window.confirm(`Team '${team}' aus diesem Turnier entfernen?`)) save([team], deleteField());
+    };
+
     const save = async (path, value) => {
       try {
         await setEventField(evnt.id, path, value)
@@ -113,7 +121,16 @@ export const Event = (props) => {
         .sort(([t1, v1],[t2, v2])=> t1.localeCompare(t2))
         .map(([team, value], i) =>
         <div key={team} className={"box is-full"}>
-          <h4 className="title is-5">{team}</h4>
+          <div className="level is-mobile mb-3">
+            <h4 className="title is-5 mb-0">{team}</h4>
+            <button className="button is-small is-white"
+                    aria-label={`Team ${team} entfernen`}
+                    disabled={hasPlayers(value)}
+                    title={hasPlayers(value) ? "Nur Teams ohne Spieler:innen können entfernt werden" : "Team entfernen"}
+                    onClick={() => removeTeam(team)}>
+              <span className="icon is-small"><i className="fas fa-trash"/></span>
+            </button>
+          </div>
           <div className="field is-grouped is-grouped-multiline">
             <div className="control">
               <div className="tags has-addons">

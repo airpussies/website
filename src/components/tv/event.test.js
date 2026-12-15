@@ -11,6 +11,7 @@ jest.mock("../../lib/firebase_event", () => ({
 }))
 
 import { setEventField } from "../../lib/firebase_event"
+import { deleteField } from "firebase/firestore"
 
 const renderEvent = (
   evnt,
@@ -80,6 +81,31 @@ describe("Event", () => {
 
     await waitFor(() => expect(setEventField).toHaveBeenCalled())
     expect(setEventField).toHaveBeenCalledWith("e1", ["teamA", "contacted"], false)
+  })
+
+  it("removes a team without players after confirmation", async () => {
+    setEventField.mockResolvedValue()
+    window.confirm = jest.fn(() => true)
+    renderEvent({ id: "e1", teams: { teamA, empty: { ...teamA, pussies: {} } } })
+
+    fireEvent.click(screen.getByRole("button", { name: "Team empty entfernen" }))
+
+    expect(window.confirm).toHaveBeenCalled()
+    await waitFor(() => expect(setEventField).toHaveBeenCalledWith("e1", ["empty"], deleteField()))
+  })
+
+  it("keeps the team when the confirmation is declined", () => {
+    window.confirm = jest.fn(() => false)
+    renderEvent({ id: "e1", teams: { empty: { ...teamA, pussies: {} } } })
+
+    fireEvent.click(screen.getByRole("button", { name: "Team empty entfernen" }))
+
+    expect(setEventField).not.toHaveBeenCalled()
+  })
+
+  it("doesn't let anyone remove a team that still has players", () => {
+    renderEvent({ id: "e1", teams: { teamA } })
+    expect(screen.getByRole("button", { name: "Team teamA entfernen" })).toBeDisabled()
   })
 
   it("shows an error when a status toggle fails", async () => {
