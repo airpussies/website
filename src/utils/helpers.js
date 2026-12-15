@@ -33,4 +33,9 @@ export const dayAndMonth = iso => {
   return { day: String(date.getUTCDate()), month: MONTHS[date.getUTCMonth()] };
 };
 
+// Matching in mixed ultimate, stored as `sex`: "female" = FMP, "male" = MMP.
+// Anything else stored (the dropped "other", or nothing) counts as not set
+// ("none"): shown as "?", counted nowhere, written back on the next save.
+export const matching = sex => (sex === "female" || sex === "male" ? sex : "none");
+
 export const FIELD_TYPES = { grass: "Rasen", indoor: "Halle", sand: "Beach", "artificial turf": "Kunstrasen" };

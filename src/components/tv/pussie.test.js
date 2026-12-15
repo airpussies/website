@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { Pussie, Pussies } from "./pussie"
 
 jest.mock("../../lib/firebase_event", () => ({
@@ -48,6 +48,28 @@ describe("Pussie (single player row)", () => {
     const select = screen.getAllByRole("combobox")[0]
     expect(select).toHaveValue("yep")
     expect(select.closest(".select")).toHaveClass("is-success")
+  })
+
+  it("offers the matchings FMP and MMP", () => {
+    renderPussie()
+    const matchingSelect = screen.getAllByRole("combobox")[1]
+    expect(within(matchingSelect).getByRole("option", { name: "FMP" })).toHaveValue("female")
+    expect(within(matchingSelect).getByRole("option", { name: "MMP" })).toHaveValue("male")
+    expect(matchingSelect).toHaveValue("female")
+  })
+
+  // jsdom shows the first option for an unknown select value (browsers show
+  // a blank), so check what a save writes: it must be what the row shows
+  it.each([["other"], [undefined]])("treats a stored matching of %s as not set", sex => {
+    const onClick = jest.fn()
+    renderPussie({ pussie: { ...fakePussie, sex }, onClick })
+
+    fireEvent.change(screen.getByDisplayValue("Train am Sa."), {
+      target: { name: "travel", value: "Bus" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }))
+
+    expect(onClick.mock.calls[0][1].entry.sex).toBe("none")
   })
 
   it("reveals the save button once a field changed and submits the row data", async () => {

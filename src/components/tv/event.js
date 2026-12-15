@@ -144,13 +144,13 @@ export const Event = (props) => {
             </div>
             <PlayersRequired
               count={count(Object.values(value.pussies).filter(x => x.state === 'yep').map((x) => x.sex), 'female')}
-              required={value.required_female} label="♀"
+              required={value.required_female} label="FMP"
               incr={() => save([team, "required_female"], value.required_female + 1)}
               decr={() => save([team, "required_female"], Math.max(value.required_female - 1, 0))}
             />
             <PlayersRequired
               count={count(Object.values(value.pussies).filter(x => x.state === 'yep').map((x) => x.sex), 'male')}
-              required={value.required_male} label="♂"
+              required={value.required_male} label="MMP"
               incr={() => save([team, "required_male"], value.required_male + 1)}
               decr={() => save([team, "required_male"], Math.max(value.required_male - 1, 0))}
             />

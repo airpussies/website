@@ -3,6 +3,7 @@ import {collection, getDocs} from "firebase/firestore";
 import {db} from "../../lib/firebase";
 import {UserContext} from "../../context/UserProvider";
 import {updateUserDocument} from "../../lib/firebase_user";
+import {matching} from "../../utils/helpers";
 
 const Team = (props) => {
   return (
@@ -42,7 +43,7 @@ const ProfileForm = () => {
         setTeams(teams)
       })();
       setDisplayName(user?.displayName);
-      setSex(user?.sex || "none");
+      setSex(matching(user?.sex));
       setSecret(user?.secret || "");
       setMyTeams(new Set(user?.teams));
     }, [user])
@@ -143,14 +144,13 @@ const ProfileForm = () => {
                 />
                 <span className="icon is-small is-left"><i className="fas fa-user-secret"/></span>
               </p>
-              <label htmlFor="sex" className="label">Division</label>
+              <label htmlFor="sex" className="label">Matching</label>
               <p className="control select">
                 <select name="sex" id="sex" value={sex} onChange={event => onChangeHandler(event)}>
                   <option value="" disabled={true}>Wähle</option>
                   <option value="none">none</option>
-                  <option value="female">♀ women</option>
-                  <option value="male">♂ open</option>
-                  <option value="other">other</option>
+                  <option value="female">FMP (female matching)</option>
+                  <option value="male">MMP (male matching)</option>
                 </select>
               </p>
             </div>

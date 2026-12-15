@@ -1,5 +1,6 @@
 import { deleteField } from "firebase/firestore"
 import { setEventField } from "../../lib/firebase_event"
+import { matching } from "../../utils/helpers"
 import React, { useState } from "react"
 
 const CommentMouseOver = props => {
@@ -29,7 +30,7 @@ const CommentMouseOver = props => {
 export const Pussie = props => {
   const [name, setName] = useState(props.name || "")
   const [state, setState] = useState(props.pussie.state || "yep")
-  const [sex, setSex] = useState(props.pussie.sex || "none")
+  const [sex, setSex] = useState(matching(props.pussie.sex))
   const [comment, setComment] = useState(props.pussie.comment || "")
   const [accommodation, setAccommodation] = useState(
     props.pussie.accommodation || ""
@@ -112,10 +113,10 @@ export const Pussie = props => {
             value={sex}
             onChange={event => onChangeHandler(event)}
           >
-            <option disabled={true}>Sex</option>
+            <option disabled={true}>Matching</option>
             <option value="none">?</option>
-            <option value="female">♀</option>
-            <option value="male">♂</option>
+            <option value="female">FMP</option>
+            <option value="male">MMP</option>
           </select>
         </div>
         <input

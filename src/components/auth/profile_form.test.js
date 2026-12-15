@@ -65,7 +65,20 @@ describe("ProfileForm", () => {
       "name",
       "secret"
     )
-    expect(screen.getByLabelText("Division")).toHaveValue("female")
+    expect(screen.getByLabelText("Matching")).toHaveValue("female")
+  })
+
+  it("treats a legacy matching 'other' as not set, and no longer offers it", async () => {
+    const user = userEvent.setup()
+    renderWithUser({ ...userDoc, sex: "other" })
+
+    await user.click(await screen.findByRole("button", { name: "Update" }))
+    await waitFor(() =>
+      expect(updateUserDocument).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ sex: "none" }))
+    )
+    expect(screen.queryByRole("option", { name: "other" })).not.toBeInTheDocument()
+    expect(screen.getByRole("option", { name: "FMP (female matching)" })).toHaveValue("female")
+    expect(screen.getByRole("option", { name: "MMP (male matching)" })).toHaveValue("male")
   })
 
   it("shows the teams of the firestore teams collection with the user's teams checked", async () => {

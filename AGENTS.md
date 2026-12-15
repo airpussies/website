@@ -51,7 +51,7 @@ A sign-up sheet per tournament: which of your teams go, the team's logistics (co
 1. `src/templates/report.js` (every `/turniere/:year/:slug/` page, past or future) renders `<Turnierverwaltung event_id="{year}_{slug}">`.
 2. `Layout` wraps every page in `UserProvider` (`src/context/UserProvider.jsx`), so it remounts on every navigation: `onAuthStateChanged` → `generateUserDocument` → context `{user, isLoading}`. `user` is `null` while loading and **`undefined` when signed out**; components and the navbar check `user !== undefined`.
 3. `tv/turnierverwaltung.js`: signed out → "nur registrierten Nutzern" box. Signed in → `generateEventDocument(event_id)` creates `events/{id}` = `{id}` if missing, then `watchEvent` (`onSnapshot`) keeps `evnt` current — every change, yours or someone else's, arrives there — and renders `Event`.
-4. `tv/event.js` `Event`: one box per team in `evnt.teams` (sorted by name) with three checkboxes, the ♀/♂ counters and `Pussies`. Below it, `CreateTeam` (`tv/teams.js`) offers the user's profile teams that aren't in the event yet.
+4. `tv/event.js` `Event`: one box per team in `evnt.teams` (sorted by name) with three checkboxes, the FMP/MMP counters and `Pussies`. Below it, `CreateTeam` (`tv/teams.js`) offers the user's profile teams that aren't in the event yet.
 5. `tv/pussie.js` `Pussies`: the roster, then a pre-filled row for the current user if they aren't on it ("du bist noch nicht dabei"), then an empty "Pickup hinzufügen" row with an editable name. `Pussie` is one row; its save button appears once a field changed, delete asks `window.confirm`.
 6. Every change calls `setEventField(evnt.id, path, value)` (`src/lib/firebase_event.js`), which writes only that one field below `teams` (`[team, "pussies", name]`, `[team, "contacted"]`, …; `deleteField()` removes it). The new state comes back through the subscription, not from the write. Never write a whole team or event from client state: that wipes what others saved since the page loaded (`tv/concurrent_edits.test.js`). The UI must follow `evnt`: checkboxes are controlled, and `Pussie` rows are keyed by name + data so a row redraws when it changes (dropping unsaved typing in that row). Errors go to the red box in `Event` (`setError`/`setDetail` are passed down to `Pussies`).
 
@@ -59,20 +59,21 @@ A sign-up sheet per tournament: which of your teams go, the team's logistics (co
 
 ```
 teams/{autoId}        { name }                      // no UI to create one
-users/{uid}           { displayName, email, sex, secret, teams: [teamName] }
+users/{uid}           { displayName, email, sex: "female" | "male" | "none", secret, teams: [teamName] }
 events/{year}_{slug}  { id, teams: { [teamName]: {
                           contacted, spot_confirmed, fee_payed: bool,   // default false
                           required_female, required_male: number,       // default 5
                           pussies: { [playerName]: {
                             state: "yep" | "maybe" | "perhaps" | "nope",
-                            sex: "female" | "male" | "none",
+                            sex: "female" | "male" | "none",   // = FMP | MMP | not set
                             travel, accommodation, comment: string } } } } }
 ```
 
+- `sex` holds the player's **matching** (mixed ultimate): `female` = FMP, `male` = MMP; the UI only says FMP/MMP. The value `other` was dropped (Dec 2026) and is still in old profiles and rosters: always read `sex` through `matching()` (`src/utils/helpers.js`), which turns anything but `female`/`male` into `none` ("?", counted nowhere). There's no migration; a value is fixed the next time its owner saves.
 - Teams are referenced by **name** everywhere (event keys, `users.teams`), never by doc id.
 - Players are keyed by **name**: a signed-in user's row by their profile `displayName` ("Pussiename"), a pickup by whatever was typed. Renaming in the profile orphans the old rows (and the "noch nicht dabei" row shows again); the same name twice overwrites; a saved row's name can't be edited (delete + re-add).
-- Status labels: `yep` sicher, `maybe` wahrscheinlich, `perhaps` interessiert, `nope` bin raus. The roster sorts by that order, then by name. The ♀/♂ counters count only `yep` players of that sex against `required_*`: >90 % green, >65 % orange, else red.
-- `/users/profile/` (`auth/profile_form.js`) edits Pussiename, `secret` ("Pussiegeheimnis", stored but used nowhere), Division (`sex`: none/female/male/other) and team checkboxes from the `teams` collection. `sex` pre-fills the user's own roster row.
+- Status labels: `yep` sicher, `maybe` wahrscheinlich, `perhaps` interessiert, `nope` bin raus. The roster sorts by that order, then by name. The FMP/MMP counters count only `yep` players of that matching against `required_*`: >90 % green, >65 % orange, else red.
+- `/users/profile/` (`auth/profile_form.js`) edits Pussiename, `secret` ("Pussiegeheimnis", stored but used nowhere), Matching (`sex`: none/FMP/MMP) and team checkboxes from the `teams` collection. `sex` pre-fills the user's own roster row.
 - Sign-up (`auth/sign_up_form.js`) creates the auth user plus the user doc with `displayName`, then goes to `/users/profile`.
 
 ### Tests
@@ -84,7 +85,6 @@ events/{year}_{slug}  { id, teams: { [teamName]: {
 - No UI to remove a team from an event or to create a team.
 - Two people adding the *same* team in the same second: the later write replaces the earlier (roster still empty then, so harmless in practice). `addTeamToEvent` refuses to overwrite a team the page already knows about; a transaction would close the gap.
 - **Safari against `localhost`** (to investigate): the console shows `Fetch API cannot load https://firestore.googleapis.com/…/Listen/channel?…&AID=13… due to access control checks`. `AID=13` means the channel had already delivered data, so this is probably Safari's misleading message for a request the SDK cancelled (stream recycled, or unsubscribed on navigation), not a CORS block. Open questions: does the roster load and does a second window update live in Safari; was it a private window (Advanced Tracking Protection) or a content blocker; does Chrome work? If data really doesn't arrive in Safari only, try `initializeFirestore(app, { experimentalForceLongPolling: true })` in `src/lib/firebase.js`.
-- Profile `sex: "other"` has no option in the roster row's select, and the counters only know female/male.
 - `/users/logout/` doesn't sign out; only the navbar "Logout" calls `signOut`.
 - Player rows reuse `id="state"` / `id="sex"` (duplicate ids), and there's leftover `console.log` everywhere.
 
