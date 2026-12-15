@@ -71,3 +71,7 @@ yarn-error.log
 .idea
 old_db/*
 CLAUDE.local.md
+
+# Firebase CLI / emulator logs
+firebase-debug.log
+firestore-debug.log
