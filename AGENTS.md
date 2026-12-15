@@ -11,7 +11,7 @@ Website of the **air pussies** Ultimate Frisbee team (Berlin, Germany). Live at 
     - `/news/:year/:slug/` → `src/templates/news.js`
     - `/turniere/:year/:slug/` → `src/templates/report.js`
   - All URLs lowercased (Netlify requirement), redirects maintained in `static/_redirects` (Netlify format).
-- **Turnierverwaltung** (tournament management): the authenticated part of the site. Firebase Auth + Firestore (project `trnrvtng`) via the modular `firebase` v12 SDK. A single app client is initialized in `src/lib/firebase.js` (exports `auth`, `db`); consumers import the modular functions directly (`signInWithEmailAndPassword`, `getDoc`, `collection`, ...). Event docs keyed `events/{year}_{slug}`, created lazily on first visit by signed-in users. Components in `src/components/tv/` (event, pussie=player, teams), auth forms in `src/components/auth/`, Firestore wrappers in `src/lib/` (`firebase_user.js`, `firebase_event.js`).
+- **Turnierverwaltung** (tournament management): the authenticated part of the site, see [Turnierverwaltung](#turnierverwaltung) below. Firebase Auth + Firestore (project `trnrvtng`) via the modular `firebase` v12 SDK. A single app client is initialized in `src/lib/firebase.js` (exports `auth`, `db`); consumers import the modular functions directly (`signInWithEmailAndPassword`, `getDoc`, `collection`, ...).
   - Firebase web config (project `trnrvtng`) is inlined in `src/lib/firebase.js` — public by design (readable from the deployed site).
   - `gatsby-node.js` sets `resolve.conditionNames` to prefer the `browser` build of the `@firebase/*` packages (avoids the `node` build that imports `undici`/`node:*` builtins, which webpack can't bundle).
 - **Styling**: Bulma 0.9 (CSS framework) + one SCSS file (`src/components/layout.scss`), FontAwesome 5 **CSS** (webfont) loaded from CDN by the shared `Seo` component.
@@ -41,6 +41,55 @@ npm run build        # gatsby build
 - Tests: `npm test` (Jest + Testing Library, jsdom). Firebase is mocked globally in `jest/setup.js` (in-memory Firestore in `jest/firestore-mock.js`), so tests never hit the real project — and don't prove the real SDK bundles; run `npm run build` for that. Babel presets live in `jest.config.js`, not `babel.config.js` (Gatsby would pick that up and drop `babel-preset-gatsby`).
 - SEO: `npm run build && npm run check:seo` (see SEO above).
 - Format with `npm run format` (Prettier).
+
+## Turnierverwaltung
+
+A sign-up sheet per tournament: which of your teams go, the team's logistics (contacted / spot confirmed / fee paid) and, per team, a roster of players with status, travel, accommodation and a comment. Any signed-in user can read and edit everything (no roles). Firestore security rules aren't in this repo.
+
+### Flow
+
+1. `src/templates/report.js` (every `/turniere/:year/:slug/` page, past or future) renders `<Turnierverwaltung event_id="{year}_{slug}">`.
+2. `Layout` wraps every page in `UserProvider` (`src/context/UserProvider.jsx`), so it remounts on every navigation: `onAuthStateChanged` → `generateUserDocument` → context `{user, isLoading}`. `user` is `null` while loading and **`undefined` when signed out**; components and the navbar check `user !== undefined`.
+3. `tv/turnierverwaltung.js`: signed out → "nur registrierten Nutzern" box. Signed in → `generateEventDocument(event_id)` creates `events/{id}` = `{id}` if missing, then renders `Event`.
+4. `tv/event.js` `Event`: one box per team in `evnt.teams` (sorted by name) with three checkboxes, the ♀/♂ counters and `Pussies`. Below it, `CreateTeam` (`tv/teams.js`) offers the user's profile teams that aren't in the event yet.
+5. `tv/pussie.js` `Pussies`: the roster, then a pre-filled row for the current user if they aren't on it ("du bist noch nicht dabei"), then an empty "Pickup hinzufügen" row with an editable name. `Pussie` is one row; its save button appears once a field changed, delete asks `window.confirm`.
+6. Every change calls `updateEventDocument(evnt.id, {[team]: wholeTeamObject})` (`src/lib/firebase_event.js`), which writes and returns the re-read doc; `onEventChange` puts it into `Turnierverwaltung`'s state. Errors go to the red box in `Event` (`setError`/`setDetail` are passed down to `Pussies`).
+
+### Data model (Firestore)
+
+```
+teams/{autoId}        { name }                      // no UI to create one
+users/{uid}           { displayName, email, sex, secret, teams: [teamName] }
+events/{year}_{slug}  { id, teams: { [teamName]: {
+                          contacted, spot_confirmed, fee_payed: bool,   // default false
+                          required_female, required_male: number,       // default 5
+                          pussies: { [playerName]: {
+                            state: "yep" | "maybe" | "perhaps" | "nope",
+                            sex: "female" | "male" | "none",
+                            travel, accommodation, comment: string } } } } }
+```
+
+- Teams are referenced by **name** everywhere (event keys, `users.teams`), never by doc id.
+- Players are keyed by **name**: a signed-in user's row by their profile `displayName` ("Pussiename"), a pickup by whatever was typed. Renaming in the profile orphans the old rows (and the "noch nicht dabei" row shows again); the same name twice overwrites; a saved row's name can't be edited (delete + re-add).
+- Status labels: `yep` sicher, `maybe` wahrscheinlich, `perhaps` interessiert, `nope` bin raus. The roster sorts by that order, then by name. The ♀/♂ counters count only `yep` players of that sex against `required_*`: >90 % green, >65 % orange, else red.
+- `/users/profile/` (`auth/profile_form.js`) edits Pussiename, `secret` ("Pussiegeheimnis", stored but used nowhere), Division (`sex`: none/female/male/other) and team checkboxes from the `teams` collection. `sex` pre-fills the user's own roster row.
+- Sign-up (`auth/sign_up_form.js`) creates the auth user plus the user doc with `displayName`, then goes to `/users/profile`.
+
+### Tests
+
+`src/components/tv/*.test.js`, `src/lib/firebase_*.test.js` run against the in-memory Firestore in `jest/firestore-mock.js`, which only implements `doc`, `collection`, `getDoc`, `setDoc`, `updateDoc`, `getDocs` (`jest/setup.js` mocks a fixed set of `firebase/auth` functions). Using another SDK function (`onSnapshot`, `runTransaction`, `deleteField`, …) means adding it to the mock first.
+
+### Quirks / improvement candidates
+
+- **Lost updates**: `updateEventDocument` re-reads the doc, but the edited team is replaced wholesale by the caller's client-side copy (`{...current_team, …}`). Two people editing the same team: last write wins, and rows the other person added vanish. Fix with `FieldPath` updates per player (`deleteField()` for delete) or a transaction.
+- No live updates (no `onSnapshot`): other people's changes show only after a reload or your next save.
+- "Team hinzufügen" without picking a team adds a team named `"null"` (`CreateTeam` state starts as `null`). `eventHasTeam` in `event.js` never matches (`Set.has(fn)`), so only the picker's filtering prevents duplicates.
+- No UI to remove a team from an event or to create a team.
+- Dead code: `CreateEvent` and the `'non_existent'` branch in `turnierverwaltung.js` (the doc is always created lazily; `CreateEvent` also calls an `onEventCreate` prop it's never given).
+- Team checkboxes are uncontrolled (`defaultChecked` + `onClick`): after a failed save the checkbox stays flipped.
+- Profile `sex: "other"` has no option in the roster row's select, and the counters only know female/male.
+- `/users/logout/` doesn't sign out; only the navbar "Logout" calls `signOut`.
+- Player rows reuse `id="state"` / `id="sex"` (duplicate ids), and there's leftover `console.log` everywhere.
 
 ## Browser testing (Turnierverwaltung)
 
@@ -96,7 +145,7 @@ yarn-error.log, .cache/, .idea/   build/IDE noise
 - No CI; lockfile is `package-lock.json` (npm). `yarn.lock` was removed — don't reintroduce a second lockfile.
 - Class components still around (`src/templates/report.js`, auth forms) alongside function components.
 - `old_db/` (incl. its Pipfile) is a finished 2020 migration artifact — candidate for deletion.
-- Concurrent edits to one event overwrite each other: `updateEventDocument` writes back the whole team map from client state.
+- Turnierverwaltung bugs and gaps: see [its quirks list](#quirks--improvement-candidates).
 - `pathPrefix: "/website"` in config (GH-pages era) conflicts with Netlify root hosting; `npm run deploy` uses `--prefix-paths` but the `npm run build` (Netlify) path likely breaks.
 
 ## test account
